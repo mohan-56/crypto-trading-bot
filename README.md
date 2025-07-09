@@ -11,6 +11,14 @@ Spot trading bot for Bitget (CCXT). **Paper trading is the default.** Real order
 - **Strategy:** trend-pullback (price above 200 EMA, RSI dip, green confirmation candle). The Fear & Greed index replaces NewsAPI/TextBlob sentiment and acts only as a veto.
 - **`backtest.py`** runs the exact signal code on Bitget history.
 
+## Latest updates
+- **Tests:** `python -m unittest discover -s tests -t .` (43 tests: signals, risk controls, strategy flow, journal, hardening).
+- **Backtester:** exits are checked on the entry candle, and it reports drawdown and win rate. Parameters are tuned on the first 70% of history and judged on the unseen last 30%.
+- **Efficiency:** candles are downloaded once per hour, not every 30 s.
+- **Journal and logs:** closed trades go to `trades.csv` (net of fees), logs go to a rotating `bot.log`, and Telegram has `/pnl`.
+- **Hardening:** Fear & Greed API back-off, non-owner Telegram chats are ignored silently, partial live fills are handled, and `.env.example` lists the variables.
+- **Trailing stop (optional, off by default):** `TRAILING_STOP=true`, `TRAIL_TRIGGER_R=1.0`.
+
 ## Honest status
 Backtest on ~283 days of 1h data (BTC, ETH, SOL, XRP, BNB, DOGE; 0.1% fees + slippage) **lost money for every parameter set tested**. The trend filter reduces losses mostly by trading rarely. Do not use real money until a backtest and weeks of paper trading show a profit.
 
@@ -28,4 +36,4 @@ python backtest.py            # evaluate the strategy
 python src/main.py            # paper trading (default)
 DRY_RUN=false python src/main.py   # LIVE - only after the above looks good
 ```
-Telegram commands (owner only): `/status`, `/balance`, `/halt`, `/resume`.
+Telegram commands (owner only): `/status`, `/balance`, `/pnl`, `/halt`, `/resume`.
