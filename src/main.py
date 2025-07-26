@@ -7,7 +7,7 @@ import time
 from config import config as C
 from src import log as logsetup
 from src import safety, telegram_bot
-from src.exchange import Exchange
+from src.exchange import create_exchange
 from src.sentiment import SentimentAnalyzer
 from src.strategy import TradingStrategy
 
@@ -25,7 +25,7 @@ def run_bot():
     log = logging.getLogger("bot")
     log.info("Starting Crypto Trading Bot v1.1 | %s", "PAPER" if C.DRY_RUN else "LIVE (real money)")
     state = load_state()
-    exchange = Exchange(state)
+    exchange = create_exchange(state)
     strategy = TradingStrategy(exchange, SentimentAnalyzer(), state, notify=telegram_bot.notify)
     telegram_bot.start(strategy)
     while True:
