@@ -62,9 +62,17 @@ class Exchange:
             p["usdt"] -= usdt; p["base"] += qty
             return qty, fill
         try:
-            o = self.ex.create_market_buy_order(C.SYMBOL, usdt)
+            placed = o = self.ex.create_market_buy_order(C.SYMBOL, usdt)
             time.sleep(1)
-            o = self.ex.fetch_order(o['id'], C.SYMBOL)
+            try:
+                o = self.ex.fetch_order(placed['id'], C.SYMBOL)
+            except Exception as e:                      # order exists even if we cannot read it back
+                log.warning("fetch_order failed after buy, using the create response: %s", e)
+            if o.get('status') == 'open':               # partially filled: stop the remainder from filling later
+                try:
+                    self.ex.cancel_order(placed['id'], C.SYMBOL)
+                except Exception as e:
+                    log.warning("could not cancel remainder of order %s: %s", placed['id'], e)
             qty, avg = o.get('filled') or 0, o.get('average') or price
             fee = o.get('fee') or {}
             if fee.get('currency') == self.base:        # spot fee is taken from the coin bought

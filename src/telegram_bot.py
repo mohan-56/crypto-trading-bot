@@ -27,11 +27,12 @@ def notify(text):
 
 def _handle(update, strategy):
     msg = update.get("message") or {}
-    if "text" not in msg:
+    words = (msg.get("text") or "").split()
+    if not words:
         return
-    chat_id, cmd = str(msg["chat"]["id"]), msg["text"].strip().split()[0]
-    if chat_id != str(C.ALLOWED_CHAT_ID):          # SECURITY: ignore everyone but the owner
-        send(chat_id, f"Unauthorized. (Owner: set TELEGRAM_CHAT_ID={chat_id})")
+    chat_id, cmd = str(msg["chat"]["id"]), words[0]
+    if chat_id != str(C.ALLOWED_CHAT_ID):          # SECURITY: silently ignore everyone but the owner
+        log.warning("ignored message from unauthorized chat %s", chat_id)
         return
     if cmd in ("/start", "/help"):
         send(chat_id, "Commands: /status /balance /pnl /halt /resume")
