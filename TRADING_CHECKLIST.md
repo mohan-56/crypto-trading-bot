@@ -8,7 +8,7 @@ Tick the boxes honestly. If a box is unchecked, you are not ready for real money
 - **Most retail trading loses money.** Real edges are rare and tend to fade once others find them.
 - Crypto is volatile, trades 24/7, and exchanges can fail, halt withdrawals or be hacked. Never keep more on an exchange than you can afford to lose.
 - Bugs, API outages, bad data and slippage can cause losses that a backtest never shows.
-- **Current evidence in this repo is negative:** on out-of-sample data every entry mode tested lost money (see `python backtest.py`). Treat the bot as a research and paper-trading tool until that changes.
+- **Current evidence in this repo is negative:** in rolling walk-forward tests on about 4 years of 4h data and 5 years of daily data across 6 coins, every entry mode lost money out of sample (for example pullback -18% on 4h; see the README table). Treat the bot as a research and paper-trading tool until that changes.
 - Only risk money you can lose entirely. Do not borrow. Do not use leverage with this bot.
 
 ## 2. Gates before going live (all must be true)
@@ -79,6 +79,8 @@ The bot only sees price, volatility and the Fear and Greed index. Check these yo
 - [ ] If the bot pauses after losses (`paused after losses`) or hits a loss limit, **review first**, then resume.
 
 ## 9. Known limitations of this bot
+- **No exchange-side stop orders.** Stops and targets are checked by the bot every 5 s while a trade is open. If the bot or the machine is down, nothing protects the position. Bitget spot has no stop-loss order type in ccxt (only swap does); spot needs trigger (plan) orders, and their cancel/fill behaviour has not been verified against the real exchange, so it was deliberately not shipped. Do not run live unattended.
+- No websocket price feed; prices are polled over REST.
 - Single symbol, spot, long-only, hourly candles.
 - Market orders only; no order-book awareness.
 - Fundamentals, news and macro are not modelled.

@@ -17,6 +17,9 @@ This is an experiment, not financial advice. Most retail trading loses money, an
 ## Latest updates
 - **Tests:** `python -m unittest discover -s tests -t .` (98 tests: signals, risk, strategy flow, exchange, journal, state, backtester equivalence).
 - **Fast backtester:** list-based engine with cached signals, about 4000x faster than the first version and verified to give identical trades. A full 3-mode train/test run takes seconds.
+- **Walk-forward testing:** `python backtest.py --tf 4h --days 1500 --walk-forward` (rolling train/test windows on years of data).
+- **Faster stop checks:** polls every `POSITION_CHECK_INTERVAL` (5 s) while a trade is open, and live balance reads are cached for `BALANCE_CACHE_SECONDS`.
+- **Type checking:** `mypy` is clean and runs in CI next to `ruff`.
 - **Backtester:** exits are checked on the entry candle, and it reports drawdown and win rate. Parameters are tuned on the first 70% of history and judged on the unseen last 30%.
 - **Efficiency:** candles are downloaded once per hour, not every 30 s.
 - **Journal and logs:** closed trades go to `trades.csv` (net of fees), logs go to a rotating `bot.log`, and Telegram has `/pnl`.
@@ -29,7 +32,21 @@ This is an experiment, not financial advice. Most retail trading loses money, an
 - **Trailing stop (optional, off by default):** `TRAILING_STOP=true`, `TRAIL_TRIGGER_R=1.0`.
 
 ## Honest status
-Backtest on ~283 days of 1h data (BTC, ETH, SOL, XRP, BNB, DOGE; 0.1% fees + slippage) **lost money for every parameter set tested**. The trend filter reduces losses mostly by trading rarely. Do not use real money until a backtest and weeks of paper trading show a profit.
+Walk-forward results (parameters tuned only on earlier data, then applied to the next unseen slice; 6 coins, 0.1% fees + slippage, risk sizing and filters on):
+
+| Data | Mode | Out-of-sample compounded | Positive windows | Trades |
+|---|---|---|---|---|
+| 4h, ~4 years (2022-10 to 2026-12) | pullback | -18.0% | 2/5 | 371 |
+| 4h, ~4 years | sweep | -7.0% | 2/5 | 406 |
+| 4h, ~4 years | either | -10.2% | 2/5 | 477 |
+| 1d, ~5 years | pullback | -2.7% | 1/4 | 114 |
+| 1d, ~5 years | sweep | -2.3% | 0/4 | 21 |
+| 1d, ~5 years | either | -2.9% | 1/4 | 157 |
+
+Reproduce: `python backtest.py --tf 4h --days 1500 --walk-forward` and `python backtest.py --tf 1d --days 2000 --walk-forward --train 0.5 --test 0.125`.
+In every window the tuning step picked settings that looked profitable in training and then lost or barely broke even on unseen data, which is the signature of overfitting, not of an edge.
+
+Earlier single-split test: backtest on ~283 days of 1h data (BTC, ETH, SOL, XRP, BNB, DOGE; 0.1% fees + slippage) **lost money for every parameter set tested**. The trend filter reduces losses mostly by trading rarely. Do not use real money until a backtest and weeks of paper trading show a profit.
 
 ## Project layout
 ```
