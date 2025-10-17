@@ -49,6 +49,34 @@ class LongShortTests(unittest.TestCase):
         self.assertAlmostEqual(trades[0].ret, -0.05)           # -10 on a 0.005-equity-per-dollar position
 
 
+class StructureStopTests(unittest.TestCase):
+    def run_stop(self, bars, stop, side=1, rr=2.0):
+        o, h, low, c = (list(x) for x in zip(*bars, strict=True))
+        return simulate_futures(o, h, low, c, [1.0] * len(bars), [0], [side], ExitRule(2.0, rr), CLEAN,
+                                entry_stop=[stop])[1]
+
+    def test_long_uses_the_supplied_stop_distance(self):
+        t, = self.run_stop([FLAT, (100, 101, 96.5, 97)], stop=97.0)       # 3% stop, not the 2 ATR default
+        self.assertEqual(t.reason, "stop")
+        self.assertAlmostEqual(t.ret, -0.01)                              # still 1% risk, sized for the 3% stop
+
+    def test_target_is_a_multiple_of_the_structure_stop(self):
+        t, = self.run_stop([FLAT, (100, 107, 99, 106.5)], stop=97.0, rr=2.0)   # target at +6
+        self.assertEqual(t.reason, "target")
+        self.assertAlmostEqual(t.ret, 0.02)
+
+    def test_short_with_a_structure_stop(self):
+        t, = self.run_stop([FLAT, (100, 103.5, 99, 103)], stop=103.0, side=-1)
+        self.assertEqual(t.reason, "stop")
+
+    def test_stop_on_the_wrong_side_is_skipped(self):
+        self.assertEqual(self.run_stop([FLAT, (100, 105, 99, 104)], stop=101.0), [])
+
+    def test_nan_stop_falls_back_to_atr(self):
+        t, = self.run_stop([FLAT, (100, 105, 99, 104)], stop=float("nan"))
+        self.assertAlmostEqual(t.ret, 0.02)
+
+
 class SizingAndLeverageTests(unittest.TestCase):
     def test_leverage_cap_limits_the_loss(self):
         cfg = FuturesConfig(fee=0, slippage=0, funding_per_8h=0, risk_per_trade=0.05, max_leverage=3.0)

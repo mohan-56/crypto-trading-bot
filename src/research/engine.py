@@ -12,6 +12,8 @@ Execution rules
 * The bar's own range is checked against the stop immediately, stop first, then target. A gap through
   the stop fills at the open (worse), not at the stop price.
 * A trade is skipped when its stop would sit too close to the liquidation price (``liq_buffer``).
+* A strategy may supply its own structure-based stop price per entry (``entry_stop``); otherwise the
+  stop is ``sl_atr`` ATRs away. Either way the distance is clamped to ``[min_sl_pct, max_sl_pct]``.
 * Only one position per sleeve (strategy x symbol) at a time.
 """
 from __future__ import annotations
@@ -62,7 +64,7 @@ class Trade:
 def simulate_futures(open_: list[float], high: list[float], low: list[float], close: list[float],
                      atr: list[float], entry_idx: list[int], entry_side: list[int], rule: ExitRule,
                      cfg: FuturesConfig, lo: int = 1, hi: int | None = None,
-                     ) -> tuple[float, list[Trade]]:
+                     entry_stop: list[float] | None = None) -> tuple[float, list[Trade]]:
     """Run the simulation over bars ``[lo, hi)``. ``entry_idx[k]`` is the bar whose close signalled
     ``entry_side[k]`` (+1/-1). Returns ``(final equity, closed trades)``; a trade still open at ``hi``
     is not counted."""
@@ -83,7 +85,13 @@ def simulate_futures(open_: list[float], high: list[float], low: list[float], cl
         s = entry_side[k]
         a = atr[j0 - 1]
         entry = open_[j0] * (1 + s * cfg.slippage)
-        dist = min(max(rule.sl_atr * a, entry * cfg.min_sl_pct), entry * cfg.max_sl_pct)
+        raw = rule.sl_atr * a
+        if entry_stop is not None and entry_stop[k] == entry_stop[k]:    # a structure stop (not NaN)
+            raw = s * (entry - entry_stop[k])
+            if raw <= 0:                                                 # price already beyond the level
+                i = j0 + 1
+                continue
+        dist = min(max(raw, entry * cfg.min_sl_pct), entry * cfg.max_sl_pct)
         dist_pct = dist / entry
         if a != a or dist_pct > cfg.liq_buffer * liq_dist:      # NaN ATR, or stop too near liquidation
             i = j0 + 1
