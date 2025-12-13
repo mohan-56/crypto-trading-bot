@@ -25,8 +25,9 @@ class Strategy:
     name: str
     description: str
     grid: list[Params]
-    entries: Callable[..., pd.Series]            # (df, **params) -> Series of +1 / -1 / 0
+    entries: Callable[..., pd.Series | pd.DataFrame]   # (df, **params) -> +1/-1/0 Series, or a side+stop frame
     rule: Callable[[Params], ExitRule]
+    rule_only: tuple[str, ...] = ()              # parameters that only affect exits, not the entry signals
 
 
 def _events(long_cond: pd.Series, short_cond: pd.Series) -> pd.Series:

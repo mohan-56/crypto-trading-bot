@@ -18,15 +18,23 @@ class Signals:
     """Per-market cache of a strategy's entry events, so a grid does not recompute shared work."""
 
     def __init__(self) -> None:
-        self._cache: dict[tuple, tuple[list[int], list[int]]] = {}
+        self._cache: dict[tuple, tuple[list[int], list[int], list[float] | None]] = {}
 
     def get(self, strategy: Strategy, symbol: str, data: FuturesData, params: Params
-            ) -> tuple[list[int], list[int]]:
-        key = (strategy.name, symbol, tuple(sorted(params.items())))
+            ) -> tuple[list[int], list[int], list[float] | None]:
+        """``(signal bars, sides, stop prices or None)``. A strategy may return a Series of +1/-1/0 or a
+        DataFrame with ``side`` and ``stop`` columns."""
+        key_params = {k: v for k, v in params.items() if k not in strategy.rule_only}
+        key = (strategy.name, symbol, tuple(sorted(key_params.items())))
         if key not in self._cache:
             ev = strategy.entries(data.df, **params)
-            idx = [int(i) for i in ev.to_numpy().nonzero()[0]]
-            self._cache[key] = (idx, [int(ev.iloc[i]) for i in idx])
+            if isinstance(ev, pd.DataFrame):
+                side, stops = ev["side"].to_numpy(), ev["stop"].to_numpy()
+            else:
+                side, stops = ev.to_numpy(), None
+            idx = [int(i) for i in side.nonzero()[0]]
+            self._cache[key] = (idx, [int(side[i]) for i in idx],
+                                [float(stops[i]) for i in idx] if stops is not None else None)
         return self._cache[key]
 
 
@@ -37,9 +45,10 @@ def run_strategy(strategy: Strategy, params: Params, markets: dict[str, FuturesD
     rule = strategy.rule(params)
     out: Trades = {}
     for sym, d in markets.items():
-        idx, side = signals.get(strategy, sym, d, params)
+        idx, side, stops = signals.get(strategy, sym, d, params)
         lo, hi = int(len(d) * lo_frac), int(len(d) * hi_frac)
-        _, out[sym] = simulate_futures(d.open, d.high, d.low, d.close, d.atr, idx, side, rule, cfg, lo, hi)
+        _, out[sym] = simulate_futures(d.open, d.high, d.low, d.close, d.atr, idx, side, rule, cfg, lo, hi,
+                                       entry_stop=stops)
     return out
 
 
