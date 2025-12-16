@@ -1,0 +1,67 @@
+import unittest
+
+import pandas as pd
+
+from src.signals import add_indicators, entry_series, exit_levels, to_frame
+
+
+def _row(**kw):
+    base = dict(open=100.0, close=101.0, rsi=30.0, atr=1.0, ema=95.0)
+    base.update(kw)
+    return base
+
+
+class EntrySeriesTests(unittest.TestCase):
+    def test_entry_when_all_conditions_met(self):
+        df = pd.DataFrame([_row()])
+        self.assertTrue(entry_series(df, rsi_buy=40).iloc[0])
+
+    def test_no_entry_on_red_candle(self):
+        df = pd.DataFrame([_row(open=102.0, close=101.0)])
+        self.assertFalse(entry_series(df, rsi_buy=40).iloc[0])
+
+    def test_no_entry_when_rsi_not_oversold(self):
+        df = pd.DataFrame([_row(rsi=55.0)])
+        self.assertFalse(entry_series(df, rsi_buy=40).iloc[0])
+
+    def test_trend_filter_blocks_below_ema(self):
+        df = pd.DataFrame([_row(ema=120.0)])
+        self.assertFalse(entry_series(df, rsi_buy=40, trend_filter=True).iloc[0])
+        self.assertTrue(entry_series(df, rsi_buy=40, trend_filter=False).iloc[0])
+
+    def test_nan_indicators_never_signal(self):
+        df = pd.DataFrame([_row(ema=float("nan")), _row(atr=float("nan"))])
+        self.assertFalse(entry_series(df, trend_filter=False).any())
+
+
+class ExitLevelsTests(unittest.TestCase):
+    def test_atr_distance_and_reward_ratio(self):
+        sl, tp = exit_levels(100.0, atr=1.0, sl_atr=1.5, rr=2.0)
+        self.assertAlmostEqual(sl, 98.5)
+        self.assertAlmostEqual(tp, 103.0)
+
+    def test_stop_is_clamped_to_min_and_max_pct(self):
+        sl_min, _ = exit_levels(100.0, atr=0.0001)
+        self.assertAlmostEqual(sl_min, 100 * (1 - 0.004))
+        sl_max, tp_max = exit_levels(100.0, atr=50.0)
+        self.assertAlmostEqual(sl_max, 95.0)
+        self.assertAlmostEqual(tp_max, 110.0)
+
+
+class FrameTests(unittest.TestCase):
+    OHLCV = [[i * 3600000, 1, 2, 0.5, 1.5, 10] for i in range(5)]
+
+    def test_to_frame_drops_forming_candle(self):
+        self.assertEqual(len(to_frame(self.OHLCV)), 4)
+        self.assertEqual(len(to_frame(self.OHLCV, drop_unfinished=False)), 5)
+
+    def test_indicators_have_expected_columns(self):
+        rows = [[i * 3600000, 100 + i, 101 + i, 99 + i, 100.5 + i, 1] for i in range(260)]
+        df = add_indicators(to_frame(rows))
+        for col in ("ema", "rsi", "bb_upper", "bb_lower", "atr"):
+            self.assertIn(col, df.columns)
+        self.assertTrue(df["ema"].iloc[-1] > 0)
+
+
+if __name__ == "__main__":
+    unittest.main()

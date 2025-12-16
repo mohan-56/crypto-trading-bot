@@ -1,0 +1,125 @@
+import os
+import tempfile
+import time
+import unittest
+from unittest import mock
+
+from config import config as C
+from src import strategy as strategy_mod
+from src.strategy import TradingStrategy
+
+
+class FakeExchange:
+    base, quote = "BTC", "USDT"
+
+    def __init__(self, usdt=100.0, base_qty=0.0, price=100.0):
+        self.usdt, self.base_qty, self._price = usdt, base_qty, price
+        self.buys, self.sells = [], []
+
+    def price(self):
+        return self._price
+
+    def balances(self):
+        return self.usdt, self.base_qty
+
+    def candles(self):
+        return [[i * 3600000, 100, 101, 99, 100.5, 1] for i in range(300)]
+
+    def buy(self, usdt, price):
+        qty = usdt / price
+        self.usdt -= usdt
+        self.base_qty += qty
+        self.buys.append(usdt)
+        return qty, price
+
+    def sell(self, qty, price):
+        qty = min(qty, self.base_qty)
+        self.base_qty -= qty
+        self.usdt += qty * price
+        self.sells.append(qty)
+        return qty, price
+
+
+class StrategyTests(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.mkdtemp()
+        p = mock.patch.object(C, "STATE_FILE", os.path.join(tmp, "state.json"))
+        p.start()
+        self.addCleanup(p.stop)
+        self.msgs = []
+
+    def make(self, ex, state=None):
+        return TradingStrategy(ex, mock.Mock(fear_greed=lambda: 50), state or {}, notify=self.msgs.append)
+
+    def open_position(self, ex, qty=1.0, sl=95.0, tp=110.0):
+        ex.base_qty = qty
+        return {"position": {"qty": qty, "entry": 100.0, "sl": sl, "tp": tp, "ts": time.time()}}
+
+    def test_stop_loss_closes_position(self):
+        ex = FakeExchange(usdt=0, price=94.0)
+        s = self.make(ex, self.open_position(ex))
+        s.step()
+        self.assertIsNone(s.state["position"])
+        self.assertEqual(len(ex.sells), 1)
+
+    def test_take_profit_closes_position(self):
+        ex = FakeExchange(usdt=0, price=111.0)
+        s = self.make(ex, self.open_position(ex))
+        s.step()
+        self.assertIsNone(s.state["position"])
+
+    def test_position_held_between_levels(self):
+        ex = FakeExchange(usdt=0, price=100.0)
+        s = self.make(ex, self.open_position(ex))
+        self.assertEqual(s.step(), "in position")
+        self.assertIsNotNone(s.state["position"])
+
+    def test_kill_switch_closes_and_halts(self):
+        ex = FakeExchange(usdt=0, price=C.MAX_TOTAL_LOSS_USDT_FLOOR - 1)
+        s = self.make(ex, self.open_position(ex, qty=1.0, sl=0.0, tp=1e9))
+        self.assertEqual(s.step(), "halted")
+        self.assertTrue(s.state["halted"])
+        self.assertIsNone(s.state["position"])
+
+    def test_daily_loss_limit_blocks_entries(self):
+        ex = FakeExchange(usdt=50.0)
+        s = self.make(ex, {"day": time.strftime("%Y-%m-%d", time.gmtime()), "day_start_equity": 100.0})
+        self.assertEqual(s.step(), "daily loss limit")
+        self.assertEqual(ex.buys, [])
+
+    def test_halted_bot_does_not_enter(self):
+        ex = FakeExchange()
+        s = self.make(ex, {"halted": True})
+        self.assertEqual(s.step(), "halted")
+        self.assertEqual(ex.buys, [])
+
+    def test_signal_opens_position_with_sane_levels(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(strategy_mod, "entry_series",
+                               lambda df, *a, **k: df["close"].notna()):
+            self.assertEqual(s.step(), "bought")
+        pos = s.state["position"]
+        self.assertLess(pos["sl"], pos["entry"])
+        self.assertGreater(pos["tp"], pos["entry"])
+        self.assertAlmostEqual(ex.buys[0], 100.0 * C.ORDER_FRACTION)
+
+    def test_extreme_greed_vetoes_entry(self):
+        ex = FakeExchange(usdt=100.0)
+        s = TradingStrategy(ex, mock.Mock(fear_greed=lambda: 99), {}, notify=self.msgs.append)
+        with mock.patch.object(strategy_mod, "entry_series",
+                               lambda df, *a, **k: df["close"].notna()):
+            self.assertEqual(s.step(), "skipped (greed)")
+        self.assertEqual(ex.buys, [])
+
+    def test_same_candle_is_evaluated_once(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(strategy_mod, "entry_series",
+                               lambda df, *a, **k: df["close"] < 0):
+            self.assertEqual(s.step(), "no signal")
+            self.assertEqual(s.step(), "waiting for next candle")
+
+
+if __name__ == "__main__":
+    unittest.main()
