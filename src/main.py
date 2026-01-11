@@ -5,7 +5,7 @@ from config import config as C
 from src.exchange import Exchange
 from src.sentiment import SentimentAnalyzer
 from src.strategy import TradingStrategy
-from src import telegram_bot, log as logsetup
+from src import safety, telegram_bot, log as logsetup
 
 
 def load_state():
@@ -16,6 +16,7 @@ def load_state():
 
 
 def run_bot():
+    safety.require_live_ack()          # refuses real-money mode without I_ACCEPT_RISK=true
     logsetup.setup()
     log = logging.getLogger("bot")
     log.info("Starting Crypto Trading Bot v1.1 | %s", "PAPER" if C.DRY_RUN else "LIVE (real money)")
