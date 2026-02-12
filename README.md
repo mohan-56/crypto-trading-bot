@@ -2,6 +2,9 @@
 
 Spot trading bot for Bitget (CCXT). **Paper trading is the default.** Real orders are placed only if you set `DRY_RUN=false`.
 
+## Risk disclosure
+This is an experiment, not financial advice. Most retail trading loses money, and **the backtests in this repo are currently negative out of sample**. Live mode refuses to start unless `I_ACCEPT_RISK=true` is set. Read **[TRADING_CHECKLIST.md](TRADING_CHECKLIST.md)** (gates before going live, risk rules, math, regime and fundamentals checks, ICT/SMC notes, known limitations) before changing settings or trading real money.
+
 ## What changed in v1.1
 - **Fixed:** the bot could never sell (DCA overwrote every signal, and the sell check compared BTC to USDT).
 - **Fixed:** position and balances are now read from the exchange and persisted in `state.json`, so restarts are safe.
@@ -17,6 +20,11 @@ Spot trading bot for Bitget (CCXT). **Paper trading is the default.** Real order
 - **Efficiency:** candles are downloaded once per hour, not every 30 s.
 - **Journal and logs:** closed trades go to `trades.csv` (net of fees), logs go to a rotating `bot.log`, and Telegram has `/pnl`.
 - **Hardening:** Fear & Greed API back-off, non-owner Telegram chats are ignored silently, partial live fills are handled, and `.env.example` lists the variables.
+- **Risk-based sizing:** each trade risks `RISK_PER_TRADE` (1%) of equity, sized from the stop distance.
+- **Filters:** skip entries when the target is not at least 3x the round-trip cost, or when ATR is outside a sane band.
+- **Loss limits:** weekly limit, and a 24 h pause after 4 losing trades in a row.
+- **Liquidity-sweep entry (experimental):** `ENTRY_MODE=sweep|either|both` (default `pullback`). It did not beat the default in testing.
+- **Live-mode gate:** `DRY_RUN=false` also needs `I_ACCEPT_RISK=true`.
 - **Trailing stop (optional, off by default):** `TRAILING_STOP=true`, `TRAIL_TRIGGER_R=1.0`.
 
 ## Honest status
@@ -28,12 +36,12 @@ pip install -r requirements.txt
 ```
 Set environment variables (never commit keys; use a key with Read + Trade permission only, no Withdraw):
 `BITGET_API_KEY`, `BITGET_SECRET_KEY`, `BITGET_API_PASSWORD`, optional `BOT_KEY` + `TELEGRAM_CHAT_ID`.
-Tunables (all optional): `SYMBOL`, `RSI_BUY`, `SL_ATR`, `RR`, `EQUITY_FLOOR`, `DAILY_LOSS_PCT`, `DRY_RUN`.
+Tunables (all optional): `SYMBOL`, `RSI_BUY`, `SL_ATR`, `RR`, `EQUITY_FLOOR`, `DAILY_LOSS_PCT`, `WEEKLY_LOSS_PCT`, `RISK_PER_TRADE`, `ENTRY_MODE`, `DRY_RUN`. See `config/config.py` and the table in TRADING_CHECKLIST.md.
 
 ## Run
 ```bash
 python backtest.py            # evaluate the strategy
 python src/main.py            # paper trading (default)
-DRY_RUN=false python src/main.py   # LIVE - only after the above looks good
+I_ACCEPT_RISK=true DRY_RUN=false python src/main.py   # LIVE - only after TRADING_CHECKLIST.md is satisfied
 ```
 Telegram commands (owner only): `/status`, `/balance`, `/pnl`, `/halt`, `/resume`.
