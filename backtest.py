@@ -3,7 +3,8 @@
 import sys, os, time, itertools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ccxt, pandas as pd
-from src.signals import to_frame, add_indicators, entry_series, exit_levels
+from config import config as C
+from src.signals import to_frame, add_indicators, entry_series, exit_levels, position_size_usdt
 
 FEE, SLIP = 0.001, 0.0003          # Bitget spot taker 0.1% per side + slippage
 TF, DAYS = "1h", 365
@@ -52,6 +53,8 @@ def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None):
             entry = r.open * (1 + SLIP)
             sl, tp = exit_levels(entry, df.atr.iloc[i - 1], sl_atr, rr)
             cost = eq * 0.95
+            if C.RISK_PER_TRADE > 0:
+                cost = min(cost, position_size_usdt(eq, entry, sl, C.RISK_PER_TRADE, 0.95))
             pos = {"qty": cost * (1 - FEE) / entry, "cost": cost, "sl": sl, "tp": tp}
         if pos:
             hit_sl, hit_tp = r.low <= pos["sl"], r.high >= pos["tp"]

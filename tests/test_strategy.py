@@ -123,6 +123,16 @@ class StrategyTests(unittest.TestCase):
         pos = s.state["position"]
         self.assertLess(pos["sl"], pos["entry"])
         self.assertGreater(pos["tp"], pos["entry"])
+        self.assertLessEqual(ex.buys[0], 100.0 * C.ORDER_FRACTION)
+        loss_at_stop = ex.buys[0] * (pos["entry"] - pos["sl"]) / pos["entry"]
+        self.assertAlmostEqual(loss_at_stop, 100.0 * C.RISK_PER_TRADE, delta=0.2)   # ~1% of equity at risk
+
+    def test_risk_sizing_can_be_disabled(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(C, "RISK_PER_TRADE", 0), mock.patch.object(
+                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+            s.step()
         self.assertAlmostEqual(ex.buys[0], 100.0 * C.ORDER_FRACTION)
 
     def test_extreme_greed_vetoes_entry(self):

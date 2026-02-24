@@ -3,7 +3,7 @@ import os, sys, json, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
 from src import journal
-from src.signals import to_frame, add_indicators, entry_series, exit_levels, trail_stop
+from src.signals import to_frame, add_indicators, entry_series, exit_levels, position_size_usdt, trail_stop
 
 
 class TradingStrategy:
@@ -115,6 +115,9 @@ class TradingStrategy:
 
         usdt, _ = self.ex.balances()
         spend = usdt * C.ORDER_FRACTION
+        if C.RISK_PER_TRADE > 0:                      # size by stop distance, not by a fixed share of capital
+            sl_est, _ = exit_levels(price, df["atr"].iloc[-1], C.SL_ATR, C.RR)
+            spend = min(spend, position_size_usdt(equity, price, sl_est, C.RISK_PER_TRADE, C.ORDER_FRACTION))
         if spend < C.MIN_ORDER_USDT:
             self.notify(f"Signal but only {usdt:.2f} USDT free (below min order)")
             self.save()

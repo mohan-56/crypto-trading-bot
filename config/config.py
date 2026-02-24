@@ -40,3 +40,4 @@ TRADES_FILE = os.getenv("TRADES_FILE", "trades.csv")
 LOG_FILE = os.getenv("LOG_FILE", "bot.log")
 TRAILING_STOP = os.getenv("TRAILING_STOP", "false").lower() == "true"   # off unless enabled
 TRAIL_TRIGGER_R = _f("TRAIL_TRIGGER_R", 1.0)                           # start trailing after +N x risk
+RISK_PER_TRADE = _f("RISK_PER_TRADE", 0.01)   # fraction of equity lost if the stop is hit; 0 = use ORDER_FRACTION

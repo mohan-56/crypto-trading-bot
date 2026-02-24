@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from src.signals import add_indicators, entry_series, exit_levels, to_frame, trail_stop
+from src.signals import add_indicators, entry_series, exit_levels, position_size_usdt, to_frame, trail_stop
 
 
 def _row(**kw):
@@ -60,6 +60,24 @@ class TrailStopTests(unittest.TestCase):
 
     def test_zero_risk_is_ignored(self):
         self.assertEqual(trail_stop(100.0, 100.0, high=200.0, risk=0.0), 100.0)
+
+
+class PositionSizeTests(unittest.TestCase):
+    def test_loss_at_stop_equals_risk_budget(self):
+        spend = position_size_usdt(1000.0, 100.0, 98.0, risk_pct=0.01, max_fraction=0.95)
+        self.assertAlmostEqual(spend * 0.02, 10.0)           # 2% stop, 1% of 1000 at risk
+
+    def test_wide_stop_means_smaller_position(self):
+        tight = position_size_usdt(1000.0, 100.0, 99.0, 0.01, 0.95)
+        wide = position_size_usdt(1000.0, 100.0, 95.0, 0.01, 0.95)
+        self.assertGreater(tight, wide)
+
+    def test_capped_by_max_fraction(self):
+        self.assertAlmostEqual(position_size_usdt(1000.0, 100.0, 99.9, 0.01, 0.5), 500.0)
+
+    def test_invalid_inputs_give_zero(self):
+        self.assertEqual(position_size_usdt(1000.0, 100.0, 101.0, 0.01, 0.95), 0.0)
+        self.assertEqual(position_size_usdt(0.0, 100.0, 98.0, 0.01, 0.95), 0.0)
 
 
 class FrameTests(unittest.TestCase):

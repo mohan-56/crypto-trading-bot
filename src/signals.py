@@ -53,3 +53,14 @@ def trail_stop(entry, sl, high, risk, trigger_r=1.0):
     if risk > 0 and high >= entry + trigger_r * risk:
         return max(sl, high - risk)
     return sl
+
+
+def position_size_usdt(equity, entry, sl, risk_pct, max_fraction):
+    """USDT to spend so that being stopped out loses about `risk_pct` of equity (fees ignored).
+
+    Capped at `max_fraction` of equity. Returns 0 for an invalid stop.
+    """
+    dist = entry - sl
+    if dist <= 0 or entry <= 0 or equity <= 0:
+        return 0.0
+    return min(equity * risk_pct * entry / dist, equity * max_fraction)
