@@ -48,6 +48,9 @@ In every window the tuning step picked settings that looked profitable in traini
 
 Earlier single-split test: backtest on ~283 days of 1h data (BTC, ETH, SOL, XRP, BNB, DOGE; 0.1% fees + slippage) **lost money for every parameter set tested**. The trend filter reduces losses mostly by trading rarely. Do not use real money until a backtest and weeks of paper trading show a profit.
 
+## Futures research (long and short perpetuals)
+See **[FUTURES_PLAN.md](FUTURES_PLAN.md)** for the phased plan, the futures risk framework and the results so far. `python research.py --tf 4h --days 1500` runs five strategies through a walk-forward test with leverage, liquidation, funding and costs, then combines them into a portfolio. **No strategy has passed the gate yet**; there is no futures trading bot, only the research framework.
+
 ## Project layout
 ```
 config/config.py     all tunables, read from environment variables

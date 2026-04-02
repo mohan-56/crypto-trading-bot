@@ -53,4 +53,52 @@ Later candidates: cross-sectional momentum (rank coins), funding-rate carry (nee
 - **Live-only requirements (Phase D):** exchange-side stop orders confirmed to work, reconciliation of positions on restart, alerts if the bot is down, no unattended running until proven.
 
 ## 5. What is built on this branch (Phase A)
-See the results section at the bottom of this file, which is updated with real numbers.
+- `src/research/engine.py`: long/short perpetual simulator (isolated margin, leverage cap, liquidation, funding, fees, slippage, gap-through-stop fills, trailing stops, time stops).
+- `src/research/strategies.py`: 5 strategies (Donchian trend, EMA trend, time-series momentum, range mean reversion, volatility-squeeze breakout).
+- `src/research/evaluate.py`: rolling walk-forward per strategy, equal-weight portfolio combiner, drawdown / Sharpe / correlation.
+- `research.py`: the CLI. `python research.py --tf 4h --days 1500`.
+- 145 unit tests, including a check that no strategy peeks at future bars.
+
+## 6. Results so far (Phase A, out of sample, after costs)
+Setup: 8 Bitget perpetuals (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK), rolling walk-forward (tune on 50% of history, test on the next 10%, roll), taker fee 0.06%/side, slippage 0.03%/side, funding 0.01% per 8h charged to both sides, risk 0.75% per trade, max 3x leverage.
+
+**4h candles, ~4 years of data (out-of-sample from Nov 2024):**
+
+| Strategy | OOS return (avg per coin) | Profit factor | Trades | Positive windows | Worst drawdown |
+|---|---|---|---|---|---|
+| donchian | -0.7% | 0.99 | 1050 | 2/5 | 15.0% |
+| ema_cross | -0.2% | 1.00 | 529 | 3/5 | 9.2% |
+| tsmom | -1.9% | 0.93 | 799 | 2/5 | 13.1% |
+| mean_reversion | +0.5% | 1.15 | 81 | 2/5 | 3.8% |
+| vol_breakout | +0.1% | 1.01 | 838 | 3/5 | 12.8% |
+| **All five combined** | **-0.3%** | - | - | - | **3.4%** (Sharpe -0.06) |
+
+**Daily candles, ~5 years:** every strategy was zero or negative (combined -1.3%).
+
+**What this tells us**
+1. **No strategy has a usable edge at taker costs.** All are near break-even; the combined portfolio is -0.3% over about two years of unseen data.
+2. **There is a small *gross* edge that costs consume.** With zero costs the same strategies show profit factors of 1.12-1.21 (returns +2% to +6%). Trading costs (fees, slippage, funding) are the whole difference.
+3. **Cost sensitivity (4h, OOS avg return):**
+
+| Strategy | Taker (base) | Maker 0.02% fee, 0.01% slippage | Maker, no funding |
+|---|---|---|---|
+| donchian | -0.7% | +1.3% | +3.0% |
+| ema_cross | -0.2% | +0.8% | +1.7% |
+| tsmom | -1.9% | +2.9% | +4.4% |
+| mean_reversion | +0.5% | +0.7% | +0.8% |
+| vol_breakout | +0.1% | +3.0% | +4.3% |
+
+   Cheaper execution turns most strategies slightly positive, but these gains are small (about +1% to +3% over two years), well inside noise, and assume limit orders fill at those prices. Real limit orders miss fills, and the misses tend to be the winning trades. **Do not treat this as proven.**
+4. **Diversification works as designed.** Mean reversion has about zero correlation with the trend strategies, and the combined drawdown (3.4%) is below most single strategies. The three trend strategies are highly correlated with each other (0.66-0.86), so they add little diversification to one another.
+5. **Mean reversion looks best but has only 81 trades**, far below the 100-trade gate in TRADING_CHECKLIST.md, so it cannot be trusted yet.
+
+**Verdict:** Phase B gate **not passed**. No strategy is ready for a paper or live futures bot. The infrastructure is ready to test new ideas quickly.
+
+## 7. Next research steps (in order of expected value)
+1. **Reduce costs per unit of edge:** fewer, higher-quality trades; a maker-order execution model with realistic fill rates; check Bitget VIP fee tiers.
+2. **Real funding data** instead of the flat 0.01%/8h assumption (history only covers about a month via the API, so collect it going forward).
+3. **Add genuinely different strategies:** cross-sectional momentum (rank coins and long the strongest, short the weakest), funding-rate carry, and basis or open-interest signals.
+4. **More mean-reversion data:** more coins and a wider history to reach 100+ trades.
+5. **Regime filter** so trend strategies stand aside in chop.
+6. Only then, Phase C (futures paper bot) for whatever clears the gate.
+
