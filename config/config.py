@@ -45,3 +45,6 @@ MIN_EDGE_COST_MULT = _f("MIN_EDGE_COST_MULT", 3)   # target move must be >= this
 SLIPPAGE = _f("SLIPPAGE", 0.0003)                  # assumed per side, used by the cost filter
 MIN_ATR_PCT = _f("MIN_ATR_PCT", 0.002)             # skip entries when hourly ATR is below 0.2% of price (dead market)
 MAX_ATR_PCT = _f("MAX_ATR_PCT", 0.05)              # ... or above 5% (chaotic / news spike)
+WEEKLY_LOSS_PCT = _f("WEEKLY_LOSS_PCT", 0.25)      # stop opening trades after this drawdown within a UTC week
+MAX_CONSEC_LOSSES = int(_f("MAX_CONSEC_LOSSES", 4)) # pause after this many losing trades in a row (0 = off)
+PAUSE_HOURS = _f("PAUSE_HOURS", 24)                 # length of that pause

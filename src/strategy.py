@@ -1,5 +1,5 @@
 # src/strategy.py
-import os, sys, json, time
+import datetime, os, sys, json, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
 from src import journal
@@ -14,6 +14,10 @@ class TradingStrategy:
         self.state.setdefault("last_candle", None)
         self.state.setdefault("day", None)
         self.state.setdefault("day_start_equity", None)
+        self.state.setdefault("week", None)
+        self.state.setdefault("week_start_equity", None)
+        self.state.setdefault("loss_streak", 0)
+        self.state.setdefault("pause_until", 0)
         self.sync_position()
 
     # ---------- persistence ----------
@@ -45,6 +49,25 @@ class TradingStrategy:
             self.state["day"], self.state["day_start_equity"] = today, equity
         return equity >= self.state["day_start_equity"] * (1 - C.DAILY_LOSS_PCT)
 
+    def _week_check(self, equity):
+        iso = datetime.datetime.now(datetime.timezone.utc).isocalendar()
+        key = f"{iso[0]}-W{iso[1]:02d}"
+        if self.state["week"] != key:
+            self.state["week"], self.state["week_start_equity"] = key, equity
+        return equity >= self.state["week_start_equity"] * (1 - C.WEEKLY_LOSS_PCT)
+
+    def _record_outcome(self, net_pnl):
+        """Track consecutive losses; pause trading for a while after too many in a row."""
+        if net_pnl < 0:
+            self.state["loss_streak"] += 1
+        else:
+            self.state["loss_streak"] = 0
+        if C.MAX_CONSEC_LOSSES and self.state["loss_streak"] >= C.MAX_CONSEC_LOSSES:
+            self.state["pause_until"] = time.time() + C.PAUSE_HOURS * 3600
+            self.state["loss_streak"] = 0
+            self.notify(f"{C.MAX_CONSEC_LOSSES} losses in a row: no new entries for {C.PAUSE_HOURS:g}h. "
+                        "Review the journal before resuming.")
+
     def close(self, price, reason):
         pos = self.state["position"]
         res = self.ex.sell(pos["qty"], price)
@@ -54,6 +77,7 @@ class TradingStrategy:
         qty, px = res
         row = journal.record_trade(C.SYMBOL, qty, pos["entry"], px, reason)
         self.state["position"] = None
+        self._record_outcome(float(row["pnl"]))
         self.notify(f"SELL {qty:.8f} {self.ex.base} @ {px:.2f} ({reason}) net pnl {float(row['pnl']):+.3f} USDT")
 
     # ---------- main step (called every CHECK_INTERVAL) ----------
@@ -91,6 +115,10 @@ class TradingStrategy:
             return "halted"
         if not self._day_check(equity):
             return "daily loss limit"
+        if not self._week_check(equity):
+            return "weekly loss limit"
+        if time.time() < self.state["pause_until"]:
+            return "paused after losses"
 
         # entries: evaluate once per newly closed candle. Candles are hourly, so do not
         # download them again until the clock moves into a new hour after a successful evaluation.

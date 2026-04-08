@@ -108,6 +108,43 @@ class StrategyTests(unittest.TestCase):
         self.assertEqual(s.step(), "daily loss limit")
         self.assertEqual(ex.buys, [])
 
+    def test_weekly_loss_limit_blocks_entries(self):
+        ex = FakeExchange(usdt=70.0)
+        s = self.make(ex)
+        s._week_check(100.0)                          # week starts at 100 equity
+        s.state["day"] = time.strftime("%Y-%m-%d", time.gmtime())
+        s.state["day_start_equity"] = 70.0            # today's own limit is fine
+        self.assertEqual(s.step(), "weekly loss limit")
+        self.assertEqual(ex.buys, [])
+
+    def test_loss_streak_triggers_pause(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(C, "MAX_CONSEC_LOSSES", 3):
+            for _ in range(3):
+                s._record_outcome(-1.0)
+        self.assertGreater(s.state["pause_until"], time.time())
+        self.assertEqual(s.state["loss_streak"], 0)
+        s.state["day"] = time.strftime("%Y-%m-%d", time.gmtime())
+        s.state["day_start_equity"] = 100.0
+        self.assertEqual(s.step(), "paused after losses")
+
+    def test_win_resets_loss_streak(self):
+        s = self.make(FakeExchange())
+        with mock.patch.object(C, "MAX_CONSEC_LOSSES", 3):
+            s._record_outcome(-1.0)
+            s._record_outcome(-1.0)
+            s._record_outcome(2.0)
+            s._record_outcome(-1.0)
+        self.assertEqual(s.state["pause_until"], 0)
+        self.assertEqual(s.state["loss_streak"], 1)
+
+    def test_closing_a_losing_trade_updates_streak(self):
+        ex = FakeExchange(usdt=0, price=94.0)
+        s = self.make(ex, self.open_position(ex))
+        s.step()
+        self.assertEqual(s.state["loss_streak"], 1)
+
     def test_halted_bot_does_not_enter(self):
         ex = FakeExchange()
         s = self.make(ex, {"halted": True})
