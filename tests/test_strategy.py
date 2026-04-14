@@ -15,6 +15,7 @@ class FakeExchange:
     def __init__(self, usdt=100.0, base_qty=0.0, price=100.0):
         self.usdt, self.base_qty, self._price = usdt, base_qty, price
         self.buys, self.sells = [], []
+        self.candle_calls = 0
 
     def price(self):
         return self._price
@@ -23,6 +24,7 @@ class FakeExchange:
         return self.usdt, self.base_qty
 
     def candles(self):
+        self.candle_calls += 1
         return [[i * 3600000, 100, 101, 99, 100.5, 1] for i in range(300)]
 
     def buy(self, usdt, price):
@@ -119,6 +121,7 @@ class StrategyTests(unittest.TestCase):
                                lambda df, *a, **k: df["close"] < 0):
             self.assertEqual(s.step(), "no signal")
             self.assertEqual(s.step(), "waiting for next candle")
+        self.assertEqual(ex.candle_calls, 1)          # no re-download within the same hour
 
 
 if __name__ == "__main__":

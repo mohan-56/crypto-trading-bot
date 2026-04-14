@@ -84,12 +84,17 @@ class TradingStrategy:
         if not self._day_check(equity):
             return "daily loss limit"
 
-        # entries: evaluate once per newly closed candle
+        # entries: evaluate once per newly closed candle. Candles are hourly, so do not
+        # download them again until the clock moves into a new hour after a successful evaluation.
+        hour = int(time.time() // 3600)
+        if self.state.get("eval_hour") == hour:
+            return "waiting for next candle"
         df = add_indicators(to_frame(self.ex.candles()))
         last_ts = str(df["timestamp"].iloc[-1])
         if last_ts == self.state["last_candle"]:
-            return "waiting for next candle"
+            return "waiting for next candle"      # exchange has not published the new candle yet; retry
         self.state["last_candle"] = last_ts
+        self.state["eval_hour"] = hour
         if not entry_series(df, C.RSI_BUY, C.TREND_FILTER).iloc[-1]:
             self.save()
             return "no signal"
