@@ -102,3 +102,46 @@ Setup: 8 Bitget perpetuals (BTC, ETH, SOL, XRP, BNB, DOGE, ADA, LINK), rolling w
 5. **Regime filter** so trend strategies stand aside in chop.
 6. Only then, Phase C (futures paper bot) for whatever clears the gate.
 
+## 8. ICT / SMC strategies (implemented and tested)
+`src/research/smc.py` turns the main ICT/SMC concepts into exact, **causal** rules (a swing point is only known after `n` more bars close, so nothing looks ahead; a test appends future bars and checks no signal changes):
+
+| Concept | Exact definition used |
+|---|---|
+| Swing high/low | fractal pivot, extreme of `n` bars each side, confirmed `n` bars later |
+| BOS / CHoCH | close beyond the latest swing; continuation = BOS, against the trend = CHoCH; each swing breaks once |
+| Displacement | breaking candle body >= `disp` x ATR |
+| Order block | last opposite-coloured candle before the displacement leg; zone = its high-low |
+| Fair value gap | `low[i] > high[i-2]` (bullish) with a displacement middle candle |
+| Liquidity sweep + MSS | wick beyond a swing high/low that closes back inside, then a close beyond the opposite swing within `m` bars |
+| Premium / discount | position inside the latest swing-low to swing-high range |
+| Kill zones | London 07-10 and New York 12-15 UTC |
+
+Strategies: `ob_retest`, `fvg_retest`, `sweep_mss` (turtle soup + MSS) and `ob_fvg_pd` (order block + FVG confluence from premium/discount). Stops go just beyond the structure level (order block edge or sweep extreme); targets are 2R or 3R; trades are capped at 24 h on 15m. The same strict walk-forward is used.
+
+Run: `python research.py --tf 15m --days 730 --smc [--costs maker]` and `python research.py --tf 1h --days 1500 --smc`.
+
+### Results (8 perpetuals, walk-forward, out-of-sample only)
+| Timeframe | Costs | ob_retest | fvg_retest | sweep_mss | ob_fvg_pd | All combined |
+|---|---|---|---|---|---|---|
+| 15m (~2 yr, OOS ~11 months) | taker 0.06% + 0.03% slip | -17.3% | -30.2% | -6.8% | -7.5% | **-15.9%** |
+| 15m | maker 0.02% + 0.01% slip | -8.7% | -10.6% | -5.8% | -6.3% | **-8.1%** |
+| 1h (~4 yr, OOS ~2 yr) | taker | -5.5% | -6.3% | -8.7% | -3.7% | **-6.0%** |
+| 1h | maker | -5.9% | -8.9% | -2.2% | -1.1% | **-4.7%** |
+
+(Per-strategy figures are the average return per coin; the combined column is the equal-weight portfolio.)
+
+**What this shows**
+1. **No ICT/SMC strategy was profitable out of sample on 15m or 1h**, in any cost scenario, across 8 coins. Win rates were 26-36% against 2-3R targets, i.e. right around break-even before costs.
+2. **Gross edge (zero costs, BTC/ETH/SOL, 15m):** order blocks profit factor 1.00, FVG 1.03, order block + FVG 1.10, sweep + MSS 1.17. Only sweep + MSS shows anything, and it disappeared once more coins were added and realistic costs applied.
+3. **Costs dominate on 15m.** A structure stop is often 0.3-0.8% away, so a 0.18% taker round trip costs 0.25-0.6R per trade before any funding. Moving to 1h halves the damage but does not create an edge.
+4. **Parameter stability (sweep + MSS, maker costs, 6 coins):** bigger swings (n=5) were close to break-even in both halves of the history, while small swings (n=3) lost in both. This points to noise: the small-structure version is mostly random.
+5. **Diversification across ICT strategies is weak:** order block and order block + FVG are 0.76 correlated; the others are nearly uncorrelated but all lose.
+
+**Honest conclusion:** these particular objective definitions of ICT/SMC concepts do not produce profits on Bitget perpetuals over these periods. Real discretionary traders use judgement the rules do not capture (context, higher-timeframe bias, selectivity, news), so this does **not** prove ICT/SMC cannot work for a skilled human. It does mean the rules, run mechanically with realistic costs, have no demonstrated edge and must not be run with real money.
+
+## 9. Updated next steps
+1. **Stop adding pattern variants.** Evidence so far: trend, momentum, mean reversion, volatility breakout and four ICT/SMC strategies all fail the Phase B gate after costs.
+2. **Attack costs and turnover:** fewer, selective trades; a measured maker-fill model; fee tier.
+3. **Different information, not different patterns:** cross-sectional momentum (rank coins), funding-rate carry, basis and open-interest signals, a volatility-risk-premium strategy.
+4. **A discretionary-assist route:** use the detectors (sweeps, order blocks, FVG) as **alerts** for a human to judge, with the bot managing risk and logging outcomes, rather than as an autonomous trader.
+5. Phase C (paper futures bot) only after something passes the gate.

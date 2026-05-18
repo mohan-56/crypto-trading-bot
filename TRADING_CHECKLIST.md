@@ -60,9 +60,11 @@ The bot only sees price, volatility and the Fear and Greed index. Check these yo
 ## 6. ICT / SMC concepts: how to treat them
 - Liquidity sweeps, order blocks, fair value gaps, BOS/CHoCH, premium/discount and kill zones are mostly **discretionary** and defined differently by different teachers. Public evidence for them is thin and full of cherry-picked charts.
 - The honest approach is to turn **one idea at a time** into exact rules, backtest it with costs on unseen data, and keep it only if it survives.
-- Implemented so far: **liquidity sweep and reclaim** (`ENTRY_MODE=sweep`). A wick breaks below the lowest low of the previous N candles, the candle closes back above that level and is green.
+- Implemented (spot bot): **liquidity sweep and reclaim** (`ENTRY_MODE=sweep`). A wick breaks below the lowest low of the previous N candles, the candle closes back above that level and is green.
+- Implemented (futures research, `src/research/smc.py`): swing structure, BOS/CHoCH, displacement, **order blocks, fair value gaps, liquidity sweep + MSS, OB+FVG confluence, premium/discount and kill zones**, all with exact causal definitions. See FUTURES_PLAN.md section 8.
+- **Result: all four ICT/SMC strategies lost money out of sample on 15m and 1h across 8 coins, even with optimistic maker fees (combined -8.1% on 15m, -4.7% on 1h).** They are not approved for live use.
 - Result so far: it **did not beat the pullback rule** in the BTC out-of-sample test. Default stays `ENTRY_MODE=pullback`. Re-test on more coins and years before trusting any mode.
-- Not implemented: order blocks, fair value gaps, structure shifts, session/kill-zone timing, higher-timeframe bias.
+- Not implemented: higher-timeframe bias, news/event context, discretionary selectivity.
 
 ## 7. Execution and operations
 - [ ] Use limit orders where possible. The bot uses market orders, so slippage is real, especially on thin coins.
