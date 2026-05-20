@@ -31,7 +31,7 @@ def run_bot() -> None:
             if result != last_result:          # log changes only, not the same status every 30 s
                 log.info(result)
                 last_result = result
-            time.sleep(C.CHECK_INTERVAL)
+            time.sleep(C.POSITION_CHECK_INTERVAL if strategy.has_position() else C.CHECK_INTERVAL)
         except KeyboardInterrupt:
             strategy.save()
             log.info("Stopped by user.")

@@ -21,7 +21,9 @@ PAPER_START_USDT = _f("PAPER_START_USDT", 15)
 SYMBOL = os.getenv("SYMBOL", "BTC/USDT")
 TIMEFRAME = "1h"
 CANDLES = 300                       # enough history for the 200 EMA
-CHECK_INTERVAL = int(_f("CHECK_INTERVAL", 30))   # seconds between SL/TP checks
+CHECK_INTERVAL = int(_f("CHECK_INTERVAL", 30))   # seconds between cycles while flat
+POSITION_CHECK_INTERVAL = int(_f("POSITION_CHECK_INTERVAL", 5))   # faster stop/target checks while a trade is open
+BALANCE_CACHE_SECONDS = _f("BALANCE_CACHE_SECONDS", 10)           # live balance reads are reused for this long
 
 # --- entry (see src/signals.py; backtest with `python backtest.py`) ---
 RSI_BUY = _f("RSI_BUY", 40)
