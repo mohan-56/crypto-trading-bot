@@ -154,7 +154,7 @@ class StrategyTests(unittest.TestCase):
     def test_signal_opens_position_with_sane_levels(self):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)
-        with mock.patch.object(strategy_mod, "entry_series",
+        with mock.patch.object(strategy_mod, "entry_signal",
                                lambda df, *a, **k: df["close"].notna()):
             self.assertEqual(s.step(), "bought")
         pos = s.state["position"]
@@ -168,14 +168,14 @@ class StrategyTests(unittest.TestCase):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)
         with mock.patch.object(C, "RISK_PER_TRADE", 0), mock.patch.object(
-                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+                strategy_mod, "entry_signal", lambda df, *a, **k: df["close"].notna()):
             s.step()
         self.assertAlmostEqual(ex.buys[0], 100.0 * C.ORDER_FRACTION)
 
     def test_extreme_greed_vetoes_entry(self):
         ex = FakeExchange(usdt=100.0)
         s = TradingStrategy(ex, mock.Mock(fear_greed=lambda: 99), {}, notify=self.msgs.append)
-        with mock.patch.object(strategy_mod, "entry_series",
+        with mock.patch.object(strategy_mod, "entry_signal",
                                lambda df, *a, **k: df["close"].notna()):
             self.assertEqual(s.step(), "skipped (greed)")
         self.assertEqual(ex.buys, [])
@@ -184,7 +184,7 @@ class StrategyTests(unittest.TestCase):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)
         with mock.patch.object(C, "MAX_ATR_PCT", 0.001), mock.patch.object(
-                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+                strategy_mod, "entry_signal", lambda df, *a, **k: df["close"].notna()):
             self.assertEqual(s.step(), "skipped (volatility)")
         self.assertEqual(ex.buys, [])
 
@@ -192,14 +192,14 @@ class StrategyTests(unittest.TestCase):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)
         with mock.patch.object(C, "MIN_EDGE_COST_MULT", 1000), mock.patch.object(
-                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+                strategy_mod, "entry_signal", lambda df, *a, **k: df["close"].notna()):
             self.assertEqual(s.step(), "skipped (costs)")
         self.assertEqual(ex.buys, [])
 
     def test_same_candle_is_evaluated_once(self):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)
-        with mock.patch.object(strategy_mod, "entry_series",
+        with mock.patch.object(strategy_mod, "entry_signal",
                                lambda df, *a, **k: df["close"] < 0):
             self.assertEqual(s.step(), "no signal")
             self.assertEqual(s.step(), "waiting for next candle")

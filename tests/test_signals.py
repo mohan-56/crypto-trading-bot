@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from src.signals import add_indicators, entry_series, exit_levels, passes_cost_filter, position_size_usdt, to_frame, trail_stop, volatility_ok
+from src.signals import add_indicators, entry_series, entry_signal, sweep_reclaim_series, exit_levels, passes_cost_filter, position_size_usdt, to_frame, trail_stop, volatility_ok
 
 
 def _row(**kw):
@@ -94,6 +94,48 @@ class FilterTests(unittest.TestCase):
         self.assertTrue(volatility_ok(1.0, 100.0, 0.002, 0.05))        # 1%
         self.assertFalse(volatility_ok(8.0, 100.0, 0.002, 0.05))       # 8% - chaotic
         self.assertFalse(volatility_ok(float("nan"), 100.0, 0.002, 0.05))
+
+
+def _sweep_frame(low, close, open_=100.0):
+    """25 flat candles with lows at 99, then one test candle."""
+    rows = [dict(open=100.0, high=101.0, low=99.0, close=100.0, atr=1.0, ema=90.0, rsi=50.0)] * 25
+    rows.append(dict(open=open_, high=102.0, low=low, close=close, atr=1.0, ema=90.0, rsi=50.0))
+    return pd.DataFrame(rows)
+
+
+class SweepTests(unittest.TestCase):
+    def test_sweep_and_reclaim_signals(self):
+        df = _sweep_frame(low=97.0, close=100.5)          # wick under 99, closes back above, green
+        self.assertTrue(sweep_reclaim_series(df, 20).iloc[-1])
+
+    def test_no_signal_if_it_closes_below_the_level(self):
+        df = _sweep_frame(low=97.0, close=98.0, open_=97.5)
+        self.assertFalse(sweep_reclaim_series(df, 20).iloc[-1])
+
+    def test_no_signal_without_a_sweep(self):
+        df = _sweep_frame(low=99.5, close=100.5)
+        self.assertFalse(sweep_reclaim_series(df, 20).iloc[-1])
+
+    def test_trend_filter(self):
+        df = _sweep_frame(low=97.0, close=100.5)
+        df["ema"] = 150.0
+        self.assertFalse(sweep_reclaim_series(df, 20, trend_filter=True).iloc[-1])
+        self.assertTrue(sweep_reclaim_series(df, 20, trend_filter=False).iloc[-1])
+
+    def test_signal_uses_only_past_lows(self):
+        df = _sweep_frame(low=97.0, close=100.5)
+        self.assertFalse(sweep_reclaim_series(df, 20).iloc[:25].any())
+
+    def test_modes(self):
+        df = _sweep_frame(low=97.0, close=100.5)          # sweep fires, rsi=50 so pullback (rsi<40) does not
+        self.assertTrue(entry_signal(df, "sweep").iloc[-1])
+        self.assertFalse(entry_signal(df, "pullback").iloc[-1])
+        self.assertTrue(entry_signal(df, "either").iloc[-1])
+        self.assertFalse(entry_signal(df, "both").iloc[-1])
+
+    def test_unknown_mode_raises(self):
+        with self.assertRaises(ValueError):
+            entry_signal(_sweep_frame(97.0, 100.5), "nonsense")
 
 
 class FrameTests(unittest.TestCase):

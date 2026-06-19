@@ -3,7 +3,7 @@ import datetime, os, sys, json, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
 from src import journal
-from src.signals import to_frame, add_indicators, entry_series, exit_levels, passes_cost_filter, position_size_usdt, trail_stop, volatility_ok
+from src.signals import to_frame, add_indicators, entry_signal, exit_levels, passes_cost_filter, position_size_usdt, trail_stop, volatility_ok
 
 
 class TradingStrategy:
@@ -131,7 +131,7 @@ class TradingStrategy:
             return "waiting for next candle"      # exchange has not published the new candle yet; retry
         self.state["last_candle"] = last_ts
         self.state["eval_hour"] = hour
-        if not entry_series(df, C.RSI_BUY, C.TREND_FILTER).iloc[-1]:
+        if not entry_signal(df, C.ENTRY_MODE, C.RSI_BUY, C.TREND_FILTER, C.SWEEP_LOOKBACK).iloc[-1]:
             self.save()
             return "no signal"
 

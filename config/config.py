@@ -48,3 +48,5 @@ MAX_ATR_PCT = _f("MAX_ATR_PCT", 0.05)              # ... or above 5% (chaotic / 
 WEEKLY_LOSS_PCT = _f("WEEKLY_LOSS_PCT", 0.25)      # stop opening trades after this drawdown within a UTC week
 MAX_CONSEC_LOSSES = int(_f("MAX_CONSEC_LOSSES", 4)) # pause after this many losing trades in a row (0 = off)
 PAUSE_HOURS = _f("PAUSE_HOURS", 24)                 # length of that pause
+ENTRY_MODE = os.getenv("ENTRY_MODE", "pullback")   # pullback | sweep | either | both (see src/signals.py)
+SWEEP_LOOKBACK = int(_f("SWEEP_LOOKBACK", 20))

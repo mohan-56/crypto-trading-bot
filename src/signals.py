@@ -81,3 +81,34 @@ def volatility_ok(atr, price, min_pct, max_pct):
     if price <= 0 or atr != atr:      # atr != atr catches NaN
         return False
     return min_pct <= atr / price <= max_pct
+
+
+def sweep_reclaim_series(df, lookback=20, trend_filter=True):
+    """Boolean Series: objective version of an SMC/ICT "liquidity sweep and reclaim" long.
+
+    The candle's low breaks below the lowest low of the previous `lookback` candles (stops resting
+    under that level get triggered), but the candle closes back above that level and is green.
+    This is only one rigid reading of the idea; it has no edge until a backtest says so.
+    """
+    prior_low = df["low"].shift(1).rolling(lookback).min()
+    cond = (df["low"] < prior_low) & (df["close"] > prior_low) & (df["close"] > df["open"])
+    cond &= df["atr"].notna() & df["ema"].notna()
+    if trend_filter:
+        cond &= df["close"] > df["ema"]
+    return cond
+
+
+ENTRY_MODES = ("pullback", "sweep", "either", "both")
+
+
+def entry_signal(df, mode="pullback", rsi_buy=40, trend_filter=True, lookback=20):
+    """Dispatch between entry rules: pullback (RSI dip), sweep (liquidity sweep), either, or both."""
+    if mode not in ENTRY_MODES:
+        raise ValueError(f"Unknown entry mode {mode!r}; choose from {ENTRY_MODES}")
+    if mode == "pullback":
+        return entry_series(df, rsi_buy, trend_filter)
+    sweep = sweep_reclaim_series(df, lookback, trend_filter)
+    if mode == "sweep":
+        return sweep
+    pullback = entry_series(df, rsi_buy, trend_filter)
+    return (pullback | sweep) if mode == "either" else (pullback & sweep)

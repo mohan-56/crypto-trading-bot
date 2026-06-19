@@ -4,7 +4,7 @@ import sys, os, time, itertools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ccxt, pandas as pd
 from config import config as C
-from src.signals import to_frame, add_indicators, entry_series, exit_levels, passes_cost_filter, position_size_usdt, volatility_ok
+from src.signals import to_frame, add_indicators, entry_signal, exit_levels, passes_cost_filter, position_size_usdt, volatility_ok
 
 FEE, SLIP = 0.001, 0.0003          # Bitget spot taker 0.1% per side + slippage
 TF, DAYS = "1h", 365
@@ -36,7 +36,8 @@ def fetch(symbol):
     return rows
 
 
-def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None, filters=True):
+def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None, filters=True,
+             mode="pullback", lookback=20):
     """Long-only spot simulation over candles [lo, hi). Returns (final equity, equity after each trade).
 
     A signal on candle i-1's close enters at candle i's open, and candle i's own
@@ -45,7 +46,7 @@ def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None, fil
     """
     if "ema" not in df.columns:
         df = add_indicators(df)
-    sig = entry_series(df, rsi_buy=rsi_buy, trend_filter=trend)
+    sig = entry_signal(df, mode, rsi_buy, trend, lookback)
     eq, pos, trades = start, None, []
     for i in range(max(lo, 1), len(df) if hi is None else hi):
         r = df.iloc[i]
@@ -88,14 +89,14 @@ def stats(trades, start=15.0):
     }
 
 
-def run_grid(data, lo_frac, hi_frac, grid):
+def run_grid(data, lo_frac, hi_frac, grid, mode="pullback"):
     """Average stats per parameter set over all symbols for the slice [lo_frac, hi_frac) of each history."""
     rows = []
     for rsi, sl, rr, tr in grid:
         per = []
         for d in data.values():
             lo, hi = int(len(d) * lo_frac), int(len(d) * hi_frac)
-            _, t = simulate(d, rsi, sl, rr, tr, lo=lo, hi=hi)
+            _, t = simulate(d, rsi, sl, rr, tr, lo=lo, hi=hi, mode=mode)
             per.append(stats(t))
         n = len(per)
         rows.append(((rsi, sl, rr, tr), {
@@ -115,18 +116,26 @@ def show(title, rows, n_syms):
               f"{m['trades']:7} {m['win_pct']:5.1f} {m['max_dd_pct']:9.1f}")
 
 
+def grid_for(mode):
+    rsis = [40] if mode == "sweep" else [30, 40, 50]      # RSI is unused by the pure sweep rule
+    return list(itertools.product(rsis, [1.5, 2.5], [1.5, 2.0, 3.0], [True, False]))
+
+
 if __name__ == "__main__":
     SPLIT = 0.7                     # tune on the first 70% of history, judge on the unseen last 30%
     syms = sys.argv[1:] or DEFAULT
     data = {s: add_indicators(to_frame(fetch(s), drop_unfinished=False)) for s in syms}
     for s, d in data.items():
         print(s, len(d), "candles", d.timestamp.iloc[0].date(), "->", d.timestamp.iloc[-1].date())
-    grid = list(itertools.product([30, 40, 50], [1.5, 2.5], [1.5, 2.0, 3.0], [True, False]))
-    train = sorted(run_grid(data, 0.0, SPLIT, grid), key=lambda r: -r[1]["return_pct"])
-    show("TRAIN (first 70%) - top 5 parameter sets", train[:5], len(data))
-    best = [p for p, _ in train[:5]]
-    test = run_grid(data, SPLIT, 1.0, best)
-    show("TEST (last 30%, unseen) - same 5 sets", test, len(data))
-    avg = sum(m["return_pct"] for _, m in test) / len(test)
-    print(f"\nAverage out-of-sample return of the top-5: {avg:.1f}%  "
-          f"({'still unproven' if avg <= 0 else 'positive, but confirm with paper trading'})")
+    summary = []
+    for mode in ("pullback", "sweep", "either"):
+        train = sorted(run_grid(data, 0.0, SPLIT, grid_for(mode), mode), key=lambda r: -r[1]["return_pct"])
+        show(f"[{mode}] TRAIN (first 70%) - top 3 parameter sets", train[:3], len(data))
+        test = run_grid(data, SPLIT, 1.0, [p for p, _ in train[:3]], mode)
+        show(f"[{mode}] TEST (last 30%, unseen) - same 3 sets", test, len(data))
+        summary.append((mode, sum(m["return_pct"] for _, m in test) / len(test),
+                        sum(m["trades"] for _, m in test)))
+    print("\nOut-of-sample average return of each entry mode (costs, filters and risk sizing included):")
+    for mode, avg, n in summary:
+        print(f"  {mode:9} {avg:7.1f}%   ({n} trades across the 3 sets)")
+    print("A mode is only worth using if it is positive here, across several coins, over several years.")
