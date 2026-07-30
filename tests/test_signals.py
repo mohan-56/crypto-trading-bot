@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from src.signals import add_indicators, entry_series, exit_levels, position_size_usdt, to_frame, trail_stop
+from src.signals import add_indicators, entry_series, exit_levels, passes_cost_filter, position_size_usdt, to_frame, trail_stop, volatility_ok
 
 
 def _row(**kw):
@@ -78,6 +78,22 @@ class PositionSizeTests(unittest.TestCase):
     def test_invalid_inputs_give_zero(self):
         self.assertEqual(position_size_usdt(1000.0, 100.0, 101.0, 0.01, 0.95), 0.0)
         self.assertEqual(position_size_usdt(0.0, 100.0, 98.0, 0.01, 0.95), 0.0)
+
+
+class FilterTests(unittest.TestCase):
+    def test_cost_filter_rejects_tiny_targets(self):
+        # round trip = 2 * (0.001 + 0.0003) = 0.26%; need >= 3x = 0.78%
+        self.assertFalse(passes_cost_filter(100.0, 100.5, 0.001, 0.0003, 3))
+        self.assertTrue(passes_cost_filter(100.0, 101.0, 0.001, 0.0003, 3))
+
+    def test_cost_filter_can_be_disabled(self):
+        self.assertTrue(passes_cost_filter(100.0, 100.01, 0.001, 0.0003, 0))
+
+    def test_volatility_band(self):
+        self.assertFalse(volatility_ok(0.05, 100.0, 0.002, 0.05))      # 0.05% - dead
+        self.assertTrue(volatility_ok(1.0, 100.0, 0.002, 0.05))        # 1%
+        self.assertFalse(volatility_ok(8.0, 100.0, 0.002, 0.05))       # 8% - chaotic
+        self.assertFalse(volatility_ok(float("nan"), 100.0, 0.002, 0.05))
 
 
 class FrameTests(unittest.TestCase):

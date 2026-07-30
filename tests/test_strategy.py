@@ -143,6 +143,22 @@ class StrategyTests(unittest.TestCase):
             self.assertEqual(s.step(), "skipped (greed)")
         self.assertEqual(ex.buys, [])
 
+    def test_volatility_filter_blocks_entry(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(C, "MAX_ATR_PCT", 0.001), mock.patch.object(
+                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+            self.assertEqual(s.step(), "skipped (volatility)")
+        self.assertEqual(ex.buys, [])
+
+    def test_cost_filter_blocks_entry(self):
+        ex = FakeExchange(usdt=100.0)
+        s = self.make(ex)
+        with mock.patch.object(C, "MIN_EDGE_COST_MULT", 1000), mock.patch.object(
+                strategy_mod, "entry_series", lambda df, *a, **k: df["close"].notna()):
+            self.assertEqual(s.step(), "skipped (costs)")
+        self.assertEqual(ex.buys, [])
+
     def test_same_candle_is_evaluated_once(self):
         ex = FakeExchange(usdt=100.0)
         s = self.make(ex)

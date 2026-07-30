@@ -42,6 +42,14 @@ class SimulateTests(unittest.TestCase):
         self.assertEqual(simulate(df, 40, 1.5, 2.0, lo=2)[1], [])
 
 
+class FilterIntegrationTests(unittest.TestCase):
+    def test_filters_can_skip_trades(self):
+        df = frame([GREEN, (100, 115, 99.9, 114)])
+        df["atr"] = 20.0                                  # 20% of price: far outside the volatility band
+        self.assertEqual(simulate(df, 40, 1.5, 2.0, filters=True)[1], [])
+        self.assertEqual(len(simulate(df, 40, 1.5, 2.0, filters=False)[1]), 1)
+
+
 class StatsTests(unittest.TestCase):
     def test_stats(self):
         s = stats([20.0, 10.0, 15.0], start=10.0)       # +10, -10, +5

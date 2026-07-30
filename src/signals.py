@@ -64,3 +64,20 @@ def position_size_usdt(equity, entry, sl, risk_pct, max_fraction):
     if dist <= 0 or entry <= 0 or equity <= 0:
         return 0.0
     return min(equity * risk_pct * entry / dist, equity * max_fraction)
+
+
+def passes_cost_filter(entry, tp, fee, slip, mult):
+    """True if the target move is at least `mult` x the round-trip cost (fees + slippage, both sides).
+
+    Skips trades whose best case is mostly eaten by costs. mult <= 0 disables the check.
+    """
+    if mult <= 0:
+        return True
+    return (tp - entry) / entry >= mult * 2 * (fee + slip)
+
+
+def volatility_ok(atr, price, min_pct, max_pct):
+    """True if ATR as a fraction of price is inside [min_pct, max_pct] (skips dead and chaotic markets)."""
+    if price <= 0 or atr != atr:      # atr != atr catches NaN
+        return False
+    return min_pct <= atr / price <= max_pct

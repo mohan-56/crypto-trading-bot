@@ -4,7 +4,7 @@ import sys, os, time, itertools
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 import ccxt, pandas as pd
 from config import config as C
-from src.signals import to_frame, add_indicators, entry_series, exit_levels, position_size_usdt
+from src.signals import to_frame, add_indicators, entry_series, exit_levels, passes_cost_filter, position_size_usdt, volatility_ok
 
 FEE, SLIP = 0.001, 0.0003          # Bitget spot taker 0.1% per side + slippage
 TF, DAYS = "1h", 365
@@ -36,7 +36,7 @@ def fetch(symbol):
     return rows
 
 
-def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None):
+def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None, filters=True):
     """Long-only spot simulation over candles [lo, hi). Returns (final equity, equity after each trade).
 
     A signal on candle i-1's close enters at candle i's open, and candle i's own
@@ -52,6 +52,9 @@ def simulate(df, rsi_buy, sl_atr, rr, trend=True, start=15.0, lo=1, hi=None):
         if pos is None and sig.iloc[i - 1]:
             entry = r.open * (1 + SLIP)
             sl, tp = exit_levels(entry, df.atr.iloc[i - 1], sl_atr, rr)
+            if filters and not (volatility_ok(df.atr.iloc[i - 1], entry, C.MIN_ATR_PCT, C.MAX_ATR_PCT)
+                                and passes_cost_filter(entry, tp, FEE, SLIP, C.MIN_EDGE_COST_MULT)):
+                continue
             cost = eq * 0.95
             if C.RISK_PER_TRADE > 0:
                 cost = min(cost, position_size_usdt(eq, entry, sl, C.RISK_PER_TRADE, 0.95))

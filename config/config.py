@@ -41,3 +41,7 @@ LOG_FILE = os.getenv("LOG_FILE", "bot.log")
 TRAILING_STOP = os.getenv("TRAILING_STOP", "false").lower() == "true"   # off unless enabled
 TRAIL_TRIGGER_R = _f("TRAIL_TRIGGER_R", 1.0)                           # start trailing after +N x risk
 RISK_PER_TRADE = _f("RISK_PER_TRADE", 0.01)   # fraction of equity lost if the stop is hit; 0 = use ORDER_FRACTION
+MIN_EDGE_COST_MULT = _f("MIN_EDGE_COST_MULT", 3)   # target move must be >= this x round-trip cost; 0 = off
+SLIPPAGE = _f("SLIPPAGE", 0.0003)                  # assumed per side, used by the cost filter
+MIN_ATR_PCT = _f("MIN_ATR_PCT", 0.002)             # skip entries when hourly ATR is below 0.2% of price (dead market)
+MAX_ATR_PCT = _f("MAX_ATR_PCT", 0.05)              # ... or above 5% (chaotic / news spike)
