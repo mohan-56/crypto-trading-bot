@@ -1,0 +1,45 @@
+# src/signals.py
+"""Pure indicator / signal logic shared by the live bot and the backtester."""
+import pandas as pd
+from ta.volatility import BollingerBands, AverageTrueRange
+from ta.momentum import RSIIndicator
+from ta.trend import EMAIndicator
+
+
+def to_frame(ohlcv, drop_unfinished=True):
+    """OHLCV list -> DataFrame. The last candle is still forming, so drop it."""
+    df = pd.DataFrame(ohlcv, columns=["timestamp", "open", "high", "low", "close", "volume"])
+    df["timestamp"] = pd.to_datetime(df["timestamp"], unit="ms")
+    if drop_unfinished and len(df) > 1:
+        df = df.iloc[:-1]
+    return df.reset_index(drop=True)
+
+
+def add_indicators(df, ema_len=200, rsi_len=14, bb_len=20, bb_dev=2.0, atr_len=14):
+    df = df.copy()
+    df["ema"] = EMAIndicator(df["close"], window=ema_len).ema_indicator()
+    df["rsi"] = RSIIndicator(df["close"], window=rsi_len).rsi()
+    bb = BollingerBands(df["close"], window=bb_len, window_dev=bb_dev)
+    df["bb_upper"], df["bb_lower"], df["bb_middle"] = bb.bollinger_hband(), bb.bollinger_lband(), bb.bollinger_mavg()
+    df["atr"] = AverageTrueRange(df["high"], df["low"], df["close"], window=atr_len).average_true_range()
+    return df
+
+
+def entry_series(df, rsi_buy=40, trend_filter=True):
+    """Boolean Series: long entry on candle close.
+
+    Trend-pullback: price above the long EMA (uptrend), RSI has dipped below
+    `rsi_buy`, and the candle closed green (bounce confirmation) instead of
+    catching a falling knife.
+    """
+    green = df["close"] > df["open"]
+    cond = (df["rsi"] < rsi_buy) & green & df["atr"].notna() & df["ema"].notna()
+    if trend_filter:
+        cond &= df["close"] > df["ema"]
+    return cond
+
+
+def exit_levels(entry, atr, sl_atr=1.5, rr=2.0, min_sl_pct=0.004, max_sl_pct=0.05):
+    """Stop distance = ATR multiple, clamped to a sane % range. TP = rr * risk."""
+    dist = min(max(sl_atr * atr, entry * min_sl_pct), entry * max_sl_pct)
+    return entry - dist, entry + dist * rr

@@ -8,3 +8,10 @@ env/
 venv/
 *.env
 # config/config.py  
+# runtime / data
+state.json
+state.json.tmp
+data_*.csv
+.env
+CLAUDE.md
+night_commit.py
