@@ -1,4 +1,5 @@
-# src/log.py
+from __future__ import annotations
+
 import logging
 import logging.handlers
 import sys
@@ -6,7 +7,7 @@ import sys
 from config import config as C
 
 
-def setup():
+def setup() -> None:
     """Console + rotating file logging. Safe to call more than once."""
     root = logging.getLogger()
     if root.handlers:

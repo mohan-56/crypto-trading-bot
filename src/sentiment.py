@@ -1,6 +1,7 @@
-# src/sentiment.py
 """Fear & Greed index (free, no key) used only as a veto against buying euphoria.
 Replaces the NewsAPI+TextBlob score, which was delayed, noisy and silently returned 0 on errors."""
+from __future__ import annotations
+
 import logging
 import time
 
@@ -14,10 +15,10 @@ MAX_STALE = 6 * 3600         # ignore a cached value older than this
 
 
 class SentimentAnalyzer:
-    def __init__(self):
+    def __init__(self) -> None:
         self._cache, self._ts, self._retry_at = None, 0, 0
 
-    def fear_greed(self):
+    def fear_greed(self) -> float | None:
         """0 (extreme fear) .. 100 (extreme greed); None if unavailable (callers must not treat that as neutral)."""
         now = time.time()
         if now - self._ts < 3600 and self._cache is not None:
