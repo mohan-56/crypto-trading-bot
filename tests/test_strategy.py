@@ -48,6 +48,9 @@ class StrategyTests(unittest.TestCase):
         p = mock.patch.object(C, "STATE_FILE", os.path.join(tmp, "state.json"))
         p.start()
         self.addCleanup(p.stop)
+        p2 = mock.patch.object(C, "TRADES_FILE", os.path.join(tmp, "trades.csv"))
+        p2.start()
+        self.addCleanup(p2.stop)
         self.msgs = []
 
     def make(self, ex, state=None):

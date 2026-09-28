@@ -1,11 +1,11 @@
 # src/main.py  --  run from the repo root:  python src/main.py
-import os, sys, json, time
+import os, sys, json, time, logging
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
 from src.exchange import Exchange
 from src.sentiment import SentimentAnalyzer
 from src.strategy import TradingStrategy
-from src import telegram_bot
+from src import telegram_bot, log as logsetup
 
 
 def load_state():
@@ -16,7 +16,9 @@ def load_state():
 
 
 def run_bot():
-    print("Starting Crypto Trading Bot v1.1 |", "PAPER" if C.DRY_RUN else "LIVE (real money)")
+    logsetup.setup()
+    log = logging.getLogger("bot")
+    log.info("Starting Crypto Trading Bot v1.1 | %s", "PAPER" if C.DRY_RUN else "LIVE (real money)")
     state = load_state()
     exchange = Exchange(state)
     strategy = TradingStrategy(exchange, SentimentAnalyzer(), state, notify=telegram_bot.notify)
@@ -24,14 +26,14 @@ def run_bot():
     while True:
         try:
             result = strategy.step()
-            print(time.strftime("%H:%M:%S"), result)
+            log.info(result)
             time.sleep(C.CHECK_INTERVAL)
         except KeyboardInterrupt:
             strategy.save()
-            print("Stopped by user.")
+            log.info("Stopped by user.")
             break
         except Exception as e:
-            print(f"Error: {e}")
+            log.exception("Error in main loop: %s", e)
             time.sleep(60)
 
 

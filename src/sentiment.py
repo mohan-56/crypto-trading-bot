@@ -1,8 +1,11 @@
 # src/sentiment.py
 """Fear & Greed index (free, no key) used only as a veto against buying euphoria.
 Replaces the NewsAPI+TextBlob score, which was delayed, noisy and silently returned 0 on errors."""
+import logging
 import time
 import requests
+
+log = logging.getLogger(__name__)
 
 
 class SentimentAnalyzer:
@@ -18,5 +21,5 @@ class SentimentAnalyzer:
             r.raise_for_status()
             self._cache, self._ts = float(r.json()["data"][0]["value"]), time.time()
         except Exception as e:
-            print(f"fear&greed unavailable: {e}")
+            log.warning("fear&greed unavailable: %s", e)
         return self._cache

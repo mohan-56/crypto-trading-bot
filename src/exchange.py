@@ -1,8 +1,11 @@
 # src/exchange.py
 import os, sys, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import logging
 import ccxt
 from config import config as C
+
+log = logging.getLogger(__name__)
 
 
 class Exchange:
@@ -24,7 +27,7 @@ class Exchange:
         self.base = C.SYMBOL.split('/')[0]
         self.quote = C.SYMBOL.split('/')[1]
         self.state.setdefault("paper", {"usdt": C.PAPER_START_USDT, "base": 0.0})
-        print(f"EXCHANGE: {self.ex.id} | symbol {C.SYMBOL} | mode {'PAPER' if self.dry else 'LIVE'}")
+        log.info("EXCHANGE: %s | symbol %s | mode %s", self.ex.id, C.SYMBOL, "PAPER" if self.dry else "LIVE")
 
     @staticmethod
     def _retry(fn, *a, tries=4, **kw):
@@ -32,7 +35,7 @@ class Exchange:
             try:
                 return fn(*a, **kw)
             except (ccxt.NetworkError, ccxt.RequestTimeout) as e:
-                print(f"network error ({i + 1}/{tries}): {e}")
+                log.warning("network error (%d/%d): %s", i + 1, tries, e)
                 time.sleep(3 * (i + 1))
         raise RuntimeError(f"{getattr(fn, '__name__', fn)} failed after {tries} tries")
 
@@ -68,7 +71,7 @@ class Exchange:
                 qty -= fee.get('cost') or 0
             return (qty, avg) if qty > 0 else None
         except Exception as e:
-            print(f"BUY failed: {e}")
+            log.error("BUY failed: %s", e)
             return None
 
     def sell(self, qty, price):
@@ -89,5 +92,5 @@ class Exchange:
             o = self.ex.fetch_order(o['id'], C.SYMBOL)
             return (o.get('filled') or qty), (o.get('average') or price)
         except Exception as e:
-            print(f"SELL failed: {e}")
+            log.error("SELL failed: %s", e)
             return None

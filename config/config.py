@@ -36,3 +36,5 @@ DAILY_LOSS_PCT = _f("DAILY_LOSS_PCT", 0.15)         # stop opening trades after 
 MIN_ORDER_USDT = _f("MIN_ORDER_USDT", 1)
 FEE = 0.001                                         # used for paper fills
 STATE_FILE = os.getenv("STATE_FILE", "state.json")
+TRADES_FILE = os.getenv("TRADES_FILE", "trades.csv")
+LOG_FILE = os.getenv("LOG_FILE", "bot.log")

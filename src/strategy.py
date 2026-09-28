@@ -2,6 +2,7 @@
 import os, sys, json, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
+from src import journal
 from src.signals import to_frame, add_indicators, entry_series, exit_levels
 
 
@@ -51,9 +52,9 @@ class TradingStrategy:
             self.notify(f"SELL FAILED ({reason}); will retry next cycle")
             return
         qty, px = res
-        pnl = (px - pos["entry"]) * qty
+        row = journal.record_trade(C.SYMBOL, qty, pos["entry"], px, reason)
         self.state["position"] = None
-        self.notify(f"SELL {qty:.8f} {self.ex.base} @ {px:.2f} ({reason}) pnl~{pnl:+.3f} USDT")
+        self.notify(f"SELL {qty:.8f} {self.ex.base} @ {px:.2f} ({reason}) net pnl {float(row['pnl']):+.3f} USDT")
 
     # ---------- main step (called every CHECK_INTERVAL) ----------
     def step(self):

@@ -1,8 +1,12 @@
 # src/telegram_bot.py
 import os, sys, time, threading
+import logging
 import requests
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
+from src import journal
+
+log = logging.getLogger(__name__)
 
 API = f"https://api.telegram.org/bot{C.BOT_KEY}"
 
@@ -11,12 +15,12 @@ def send(chat_id, text):
     try:
         requests.post(f"{API}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=15).raise_for_status()
     except requests.RequestException as e:
-        print(f"telegram send error: {e}")
+        log.warning("telegram send error: %s", e)
 
 
 def notify(text):
     """Log to console and, if configured, to the owner's chat."""
-    print(text)
+    logging.getLogger("bot").info(text)
     if C.BOT_KEY and C.ALLOWED_CHAT_ID:
         send(C.ALLOWED_CHAT_ID, text)
 
@@ -30,9 +34,11 @@ def _handle(update, strategy):
         send(chat_id, f"Unauthorized. (Owner: set TELEGRAM_CHAT_ID={chat_id})")
         return
     if cmd in ("/start", "/help"):
-        send(chat_id, "Commands: /status /balance /halt /resume")
+        send(chat_id, "Commands: /status /balance /pnl /halt /resume")
     elif cmd in ("/status", "/balance"):
         send(chat_id, strategy.status())
+    elif cmd == "/pnl":
+        send(chat_id, journal.summary())
     elif cmd == "/halt":
         strategy.state["halted"] = True
         strategy.save()
@@ -53,13 +59,13 @@ def poll(strategy):
                 offset = u["update_id"] + 1
                 _handle(u, strategy)
         except Exception as e:
-            print(f"telegram poll error: {e}")
+            log.warning("telegram poll error: %s", e)
             time.sleep(5)
 
 
 def start(strategy):
     if C.BOT_KEY and C.ALLOWED_CHAT_ID:
         threading.Thread(target=poll, args=(strategy,), daemon=True).start()
-        print("Telegram control enabled")
+        log.info("Telegram control enabled")
     else:
-        print("Telegram control disabled (set BOT_KEY and TELEGRAM_CHAT_ID to enable)")
+        log.info("Telegram control disabled (set BOT_KEY and TELEGRAM_CHAT_ID to enable)")
