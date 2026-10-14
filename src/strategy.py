@@ -3,7 +3,7 @@ import os, sys, json, time
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 from config import config as C
 from src import journal
-from src.signals import to_frame, add_indicators, entry_series, exit_levels
+from src.signals import to_frame, add_indicators, entry_series, exit_levels, trail_stop
 
 
 class TradingStrategy:
@@ -73,6 +73,13 @@ class TradingStrategy:
 
         # exits (stop-loss / take-profit), polled every cycle
         if pos:
+            if C.TRAILING_STOP:
+                pos["high"] = max(pos.get("high", pos["entry"]), price)
+                risk = pos.get("risk") or (pos["entry"] - pos["sl"])
+                new_sl = trail_stop(pos["entry"], pos["sl"], pos["high"], risk, C.TRAIL_TRIGGER_R)
+                if new_sl > pos["sl"]:
+                    self.notify(f"Trailing stop raised {pos['sl']:.2f} -> {new_sl:.2f}")
+                    pos["sl"] = new_sl
             if price <= pos["sl"]:
                 self.close(price, "stop-loss")
             elif price >= pos["tp"]:
@@ -118,7 +125,8 @@ class TradingStrategy:
             return "buy failed"
         qty, entry = res
         sl, tp = exit_levels(entry, df["atr"].iloc[-1], C.SL_ATR, C.RR)
-        self.state["position"] = {"qty": qty, "entry": entry, "sl": sl, "tp": tp, "ts": time.time()}
+        self.state["position"] = {"qty": qty, "entry": entry, "sl": sl, "tp": tp,
+                                 "risk": entry - sl, "ts": time.time()}
         self.notify(f"BUY {qty:.8f} {self.ex.base} @ {entry:.2f} | SL {sl:.2f} TP {tp:.2f} | F&G {fg}")
         self.save()
         return "bought"

@@ -43,3 +43,13 @@ def exit_levels(entry, atr, sl_atr=1.5, rr=2.0, min_sl_pct=0.004, max_sl_pct=0.0
     """Stop distance = ATR multiple, clamped to a sane % range. TP = rr * risk."""
     dist = min(max(sl_atr * atr, entry * min_sl_pct), entry * max_sl_pct)
     return entry - dist, entry + dist * rr
+
+
+def trail_stop(entry, sl, high, risk, trigger_r=1.0):
+    """Raise the stop once price has run `trigger_r` x risk above entry: new stop = high - risk.
+
+    Never lowers the stop. `risk` is the original entry-to-stop distance.
+    """
+    if risk > 0 and high >= entry + trigger_r * risk:
+        return max(sl, high - risk)
+    return sl

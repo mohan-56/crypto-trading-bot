@@ -2,7 +2,7 @@ import unittest
 
 import pandas as pd
 
-from src.signals import add_indicators, entry_series, exit_levels, to_frame
+from src.signals import add_indicators, entry_series, exit_levels, to_frame, trail_stop
 
 
 def _row(**kw):
@@ -46,6 +46,20 @@ class ExitLevelsTests(unittest.TestCase):
         sl_max, tp_max = exit_levels(100.0, atr=50.0)
         self.assertAlmostEqual(sl_max, 95.0)
         self.assertAlmostEqual(tp_max, 110.0)
+
+
+class TrailStopTests(unittest.TestCase):
+    def test_no_change_before_trigger(self):
+        self.assertEqual(trail_stop(100.0, 95.0, high=104.0, risk=5.0), 95.0)
+
+    def test_stop_follows_high_after_trigger(self):
+        self.assertEqual(trail_stop(100.0, 95.0, high=108.0, risk=5.0), 103.0)
+
+    def test_never_lowers_stop(self):
+        self.assertEqual(trail_stop(100.0, 103.0, high=105.5, risk=5.0), 103.0)
+
+    def test_zero_risk_is_ignored(self):
+        self.assertEqual(trail_stop(100.0, 100.0, high=200.0, risk=0.0), 100.0)
 
 
 class FrameTests(unittest.TestCase):

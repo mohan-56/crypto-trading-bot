@@ -73,6 +73,22 @@ class StrategyTests(unittest.TestCase):
         s.step()
         self.assertIsNone(s.state["position"])
 
+    def test_trailing_stop_locks_in_profit_when_enabled(self):
+        ex = FakeExchange(usdt=0, price=108.0)
+        s = self.make(ex, self.open_position(ex, sl=95.0, tp=200.0))
+        with mock.patch.object(C, "TRAILING_STOP", True):
+            s.step()
+            self.assertAlmostEqual(s.state["position"]["sl"], 103.0)
+            ex._price = 102.0                          # pulls back through the raised stop
+            s.step()
+        self.assertIsNone(s.state["position"])
+
+    def test_trailing_stop_off_by_default(self):
+        ex = FakeExchange(usdt=0, price=108.0)
+        s = self.make(ex, self.open_position(ex, sl=95.0, tp=200.0))
+        s.step()
+        self.assertEqual(s.state["position"]["sl"], 95.0)
+
     def test_position_held_between_levels(self):
         ex = FakeExchange(usdt=0, price=100.0)
         s = self.make(ex, self.open_position(ex))

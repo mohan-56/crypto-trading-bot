@@ -38,3 +38,5 @@ FEE = 0.001                                         # used for paper fills
 STATE_FILE = os.getenv("STATE_FILE", "state.json")
 TRADES_FILE = os.getenv("TRADES_FILE", "trades.csv")
 LOG_FILE = os.getenv("LOG_FILE", "bot.log")
+TRAILING_STOP = os.getenv("TRAILING_STOP", "false").lower() == "true"   # off unless enabled
+TRAIL_TRIGGER_R = _f("TRAIL_TRIGGER_R", 1.0)                           # start trailing after +N x risk
