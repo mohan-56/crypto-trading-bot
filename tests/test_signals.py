@@ -2,13 +2,22 @@ import unittest
 
 import pandas as pd
 
-from src.signals import add_indicators, entry_series, entry_signal, sweep_reclaim_series, exit_levels, passes_cost_filter, position_size_usdt, to_frame, trail_stop, volatility_ok
+from src.signals import (
+    add_indicators,
+    entry_series,
+    entry_signal,
+    exit_levels,
+    passes_cost_filter,
+    position_size_usdt,
+    sweep_reclaim_series,
+    to_frame,
+    trail_stop,
+    volatility_ok,
+)
 
 
 def _row(**kw):
-    base = dict(open=100.0, close=101.0, rsi=30.0, atr=1.0, ema=95.0)
-    base.update(kw)
-    return base
+    return {"open": 100.0, "close": 101.0, "rsi": 30.0, "atr": 1.0, "ema": 95.0, **kw}
 
 
 class EntrySeriesTests(unittest.TestCase):
@@ -98,8 +107,9 @@ class FilterTests(unittest.TestCase):
 
 def _sweep_frame(low, close, open_=100.0):
     """25 flat candles with lows at 99, then one test candle."""
-    rows = [dict(open=100.0, high=101.0, low=99.0, close=100.0, atr=1.0, ema=90.0, rsi=50.0)] * 25
-    rows.append(dict(open=open_, high=102.0, low=low, close=close, atr=1.0, ema=90.0, rsi=50.0))
+    flat = {"open": 100.0, "high": 101.0, "low": 99.0, "close": 100.0, "atr": 1.0, "ema": 90.0, "rsi": 50.0}
+    rows = [flat] * 25
+    rows.append({**flat, "open": open_, "high": 102.0, "low": low, "close": close})
     return pd.DataFrame(rows)
 
 

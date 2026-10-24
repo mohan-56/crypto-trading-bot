@@ -3,8 +3,14 @@
 Kept only for tests: src.backtester must produce identical results, faster.
 """
 from config import config as C
-from src.signals import (add_indicators, entry_signal, exit_levels, passes_cost_filter,
-                         position_size_usdt, volatility_ok)
+from src.signals import (
+    add_indicators,
+    entry_signal,
+    exit_levels,
+    passes_cost_filter,
+    position_size_usdt,
+    volatility_ok,
+)
 
 FEE, SLIP = 0.001, 0.0003
 

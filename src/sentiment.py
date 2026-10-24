@@ -3,6 +3,7 @@
 Replaces the NewsAPI+TextBlob score, which was delayed, noisy and silently returned 0 on errors."""
 import logging
 import time
+
 import requests
 
 log = logging.getLogger(__name__)

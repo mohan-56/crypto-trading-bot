@@ -19,7 +19,7 @@ def random_walk_frame(seed, n=1500):
     open_ = np.r_[close[0], close[:-1]] * (1 + rng.normal(0, 0.001, n))
     spread = np.abs(rng.normal(0, 0.004, n)) * close
     rows = [[i * 3_600_000, o, max(o, c) + s, min(o, c) - s, c, 1.0]
-            for i, (o, c, s) in enumerate(zip(open_, close, spread))]
+            for i, (o, c, s) in enumerate(zip(open_, close, spread, strict=True))]
     return add_indicators(to_frame(rows, drop_unfinished=False))
 
 

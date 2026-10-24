@@ -13,10 +13,8 @@ import time
 import ccxt
 import pandas as pd
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-
-from src.backtester import PreparedData, grid_for, run_grid  # noqa: E402
-from src.signals import add_indicators, to_frame  # noqa: E402
+from src.backtester import PreparedData, grid_for, run_grid
+from src.signals import add_indicators, to_frame
 
 TIMEFRAME, DAYS, SPLIT = "1h", 365, 0.7
 DEFAULT_SYMBOLS = ["BTC/USDT", "ETH/USDT", "SOL/USDT", "XRP/USDT", "BNB/USDT", "DOGE/USDT"]

@@ -1,8 +1,10 @@
 # src/telegram_bot.py
-import os, sys, time, threading
 import logging
+import threading
+import time
+
 import requests
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 from config import config as C
 from src import journal
 

@@ -1,11 +1,15 @@
 # src/main.py  --  run from the repo root:  python src/main.py
-import os, sys, json, time, logging
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import json
+import logging
+import os
+import time
+
 from config import config as C
+from src import log as logsetup
+from src import safety, telegram_bot
 from src.exchange import Exchange
 from src.sentiment import SentimentAnalyzer
 from src.strategy import TradingStrategy
-from src import safety, telegram_bot, log as logsetup
 
 
 def load_state():

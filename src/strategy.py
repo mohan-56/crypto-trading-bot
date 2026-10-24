@@ -1,9 +1,21 @@
 # src/strategy.py
-import datetime, os, sys, json, time
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+import datetime
+import json
+import os
+import time
+
 from config import config as C
 from src import journal
-from src.signals import to_frame, add_indicators, entry_signal, exit_levels, passes_cost_filter, position_size_usdt, trail_stop, volatility_ok
+from src.signals import (
+    add_indicators,
+    entry_signal,
+    exit_levels,
+    passes_cost_filter,
+    position_size_usdt,
+    to_frame,
+    trail_stop,
+    volatility_ok,
+)
 
 
 class TradingStrategy:

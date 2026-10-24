@@ -41,7 +41,7 @@ Tunables (all optional): `SYMBOL`, `RSI_BUY`, `SL_ATR`, `RR`, `EQUITY_FLOOR`, `D
 ## Run
 ```bash
 python backtest.py            # evaluate the strategy
-python src/main.py            # paper trading (default)
-I_ACCEPT_RISK=true DRY_RUN=false python src/main.py   # LIVE - only after TRADING_CHECKLIST.md is satisfied
+python -m src                 # paper trading (default)
+I_ACCEPT_RISK=true DRY_RUN=false python -m src   # LIVE - only after TRADING_CHECKLIST.md is satisfied
 ```
 Telegram commands (owner only): `/status`, `/balance`, `/pnl`, `/halt`, `/resume`.

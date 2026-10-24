@@ -1,8 +1,9 @@
 # src/exchange.py
-import os, sys, time
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
 import logging
+import time
+
 import ccxt
+
 from config import config as C
 
 log = logging.getLogger(__name__)
@@ -59,7 +60,8 @@ class Exchange:
             p = self.state["paper"]
             fill = price * 1.0003
             qty = usdt / fill * (1 - C.FEE)
-            p["usdt"] -= usdt; p["base"] += qty
+            p["usdt"] -= usdt
+            p["base"] += qty
             return qty, fill
         try:
             placed = o = self.ex.create_market_buy_order(C.SYMBOL, usdt)
@@ -87,14 +89,17 @@ class Exchange:
         _, free = self.balances()
         qty = min(qty, free)
         if self.dry:
-            if qty <= 0: return None
+            if qty <= 0:
+                return None
             p = self.state["paper"]
             fill = price * 0.9997
-            p["base"] -= qty; p["usdt"] += qty * fill * (1 - C.FEE)
+            p["base"] -= qty
+            p["usdt"] += qty * fill * (1 - C.FEE)
             return qty, fill
         try:
             qty = float(self.ex.amount_to_precision(C.SYMBOL, qty))
-            if qty <= 0: return None
+            if qty <= 0:
+                return None
             o = self.ex.create_market_sell_order(C.SYMBOL, qty)
             time.sleep(1)
             o = self.ex.fetch_order(o['id'], C.SYMBOL)

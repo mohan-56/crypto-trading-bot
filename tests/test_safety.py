@@ -12,15 +12,16 @@ class LiveGateTests(unittest.TestCase):
             safety.require_live_ack()
 
     def test_live_mode_without_ack_exits(self):
-        with mock.patch.object(C, "DRY_RUN", False), mock.patch.dict(os.environ, {}, clear=True):
-            with self.assertRaises(SystemExit) as cm:
-                safety.require_live_ack()
+        with (mock.patch.object(C, "DRY_RUN", False), mock.patch.dict(os.environ, {}, clear=True),
+              self.assertRaises(SystemExit) as cm):
+            safety.require_live_ack()
         self.assertIn("TRADING_CHECKLIST.md", str(cm.exception))
 
     def test_wrong_ack_value_exits(self):
-        with mock.patch.object(C, "DRY_RUN", False), mock.patch.dict(os.environ, {"I_ACCEPT_RISK": "yes"}):
-            with self.assertRaises(SystemExit):
-                safety.require_live_ack()
+        with (mock.patch.object(C, "DRY_RUN", False),
+              mock.patch.dict(os.environ, {"I_ACCEPT_RISK": "yes"}),
+              self.assertRaises(SystemExit)):
+            safety.require_live_ack()
 
     def test_live_mode_with_ack_passes(self):
         with mock.patch.object(C, "DRY_RUN", False), mock.patch.dict(os.environ, {"I_ACCEPT_RISK": "true"}):

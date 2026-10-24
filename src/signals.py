@@ -1,9 +1,9 @@
 # src/signals.py
 """Pure indicator / signal logic shared by the live bot and the backtester."""
 import pandas as pd
-from ta.volatility import BollingerBands, AverageTrueRange
 from ta.momentum import RSIIndicator
 from ta.trend import EMAIndicator
+from ta.volatility import AverageTrueRange, BollingerBands
 
 
 def to_frame(ohlcv, drop_unfinished=True):

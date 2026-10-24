@@ -14,14 +14,20 @@ from __future__ import annotations
 
 import itertools
 from bisect import bisect_left
+from collections.abc import Iterable, Sequence
 from dataclasses import dataclass
-from typing import Iterable, Sequence
 
 import pandas as pd
 
 from config import config as C
-from src.signals import (add_indicators, entry_signal, exit_levels, passes_cost_filter,
-                         position_size_usdt, volatility_ok)
+from src.signals import (
+    add_indicators,
+    entry_signal,
+    exit_levels,
+    passes_cost_filter,
+    position_size_usdt,
+    volatility_ok,
+)
 
 START_EQUITY = 15.0
 
@@ -40,12 +46,11 @@ class BacktestConfig:
     filters: bool = True
 
     @classmethod
-    def from_config(cls, **overrides) -> "BacktestConfig":
+    def from_config(cls, **overrides) -> BacktestConfig:
         """Take the risk and filter settings from config.config (so backtests match live settings)."""
-        base = dict(risk_per_trade=C.RISK_PER_TRADE, min_atr_pct=C.MIN_ATR_PCT,
-                    max_atr_pct=C.MAX_ATR_PCT, min_edge_cost_mult=C.MIN_EDGE_COST_MULT)
-        base.update(overrides)
-        return cls(**base)
+        base = {"risk_per_trade": C.RISK_PER_TRADE, "min_atr_pct": C.MIN_ATR_PCT,
+                "max_atr_pct": C.MAX_ATR_PCT, "min_edge_cost_mult": C.MIN_EDGE_COST_MULT}
+        return cls(**{**base, **overrides})
 
 
 class PreparedData:
@@ -73,7 +78,7 @@ class PreparedData:
         return self._signals[key]
 
 
-def simulate(data: "PreparedData | pd.DataFrame", rsi_buy: float, sl_atr: float, rr: float,
+def simulate(data: PreparedData | pd.DataFrame, rsi_buy: float, sl_atr: float, rr: float,
              trend: bool = True, start: float = START_EQUITY, lo: int = 1, hi: int | None = None,
              filters: bool = True, mode: str = "pullback", lookback: int = 20,
              cfg: BacktestConfig | None = None) -> tuple[float, list[float]]:
@@ -132,7 +137,7 @@ def simulate(data: "PreparedData | pd.DataFrame", rsi_buy: float, sl_atr: float,
 def stats(trades: Sequence[float], start: float = START_EQUITY) -> dict[str, float]:
     """Summary of a list of post-trade equity values."""
     curve = [start] + list(trades)
-    pnls = [b - a for a, b in zip(curve, curve[1:])]
+    pnls = [b - a for a, b in zip(curve, curve[1:], strict=False)]
     wins = [p for p in pnls if p > 0]
     losses = [-p for p in pnls if p < 0]
     peak, max_dd = curve[0], 0.0
