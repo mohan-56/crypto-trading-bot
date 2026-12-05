@@ -64,6 +64,9 @@ class TradingStrategy:
             self.notify(f"WARNING: holding {base:.8f} {self.ex.base} that the bot did not open. "
                         "Not managing it; sell manually if unwanted.")
 
+    def has_position(self) -> bool:
+        return bool(self.state["position"])
+
     def equity(self, price: float) -> float:
         usdt, base = self.ex.balances()
         return usdt + base * price

@@ -16,7 +16,9 @@ MAX_STALE = 6 * 3600         # ignore a cached value older than this
 
 class SentimentAnalyzer:
     def __init__(self) -> None:
-        self._cache, self._ts, self._retry_at = None, 0, 0
+        self._cache: float | None = None
+        self._ts: float = 0.0
+        self._retry_at: float = 0.0
 
     def fear_greed(self) -> float | None:
         """0 (extreme fear) .. 100 (extreme greed); None if unavailable (callers must not treat that as neutral)."""

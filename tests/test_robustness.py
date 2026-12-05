@@ -82,6 +82,40 @@ class LiveBuyTests(unittest.TestCase):
             self.assertIsNone(self.make(c).buy(100.0, 100.0))
 
 
+class BalanceCacheTests(unittest.TestCase):
+    def make(self):
+        c = mock.Mock()
+        c.fetch_balance.return_value = {"USDT": {"free": 50.0}, "BTC": {"free": 0.5}}
+        c.create_market_buy_order.return_value = {"id": "1", "filled": 1.0, "average": 100.0}
+        c.fetch_order.return_value = {"status": "closed", "filled": 1.0, "average": 100.0}
+        ex = object.__new__(LiveExchange)
+        ex.ex, ex.base, ex.quote, ex._balance_cache = c, "BTC", "USDT", None
+        return ex, c
+
+    def test_reads_within_ttl_hit_the_exchange_once(self):
+        ex, c = self.make()
+        with mock.patch.object(C, "BALANCE_CACHE_SECONDS", 10):
+            self.assertEqual(ex.balances(), (50.0, 0.5))
+            ex.balances()
+            ex.balances()
+        self.assertEqual(c.fetch_balance.call_count, 1)
+
+    def test_cache_expires(self):
+        ex, c = self.make()
+        with mock.patch.object(C, "BALANCE_CACHE_SECONDS", 0):
+            ex.balances()
+            ex.balances()
+        self.assertEqual(c.fetch_balance.call_count, 2)
+
+    def test_orders_invalidate_the_cache(self):
+        ex, c = self.make()
+        with mock.patch.object(C, "BALANCE_CACHE_SECONDS", 1000), mock.patch("src.exchange.time.sleep"):
+            ex.balances()
+            ex.buy(10.0, 100.0)
+            ex.balances()
+        self.assertEqual(c.fetch_balance.call_count, 2)       # re-read after the buy
+
+
 class PaperExchangeTests(unittest.TestCase):
     def make(self, usdt=100.0, base=0.0):
         ex = object.__new__(PaperExchange)

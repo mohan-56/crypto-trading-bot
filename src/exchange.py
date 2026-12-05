@@ -124,13 +124,21 @@ class LiveExchange(_CcxtMarket):
         if not (C.API_KEY and C.SECRET_KEY and C.API_PASSWORD):
             raise RuntimeError("Live mode needs BITGET_API_KEY, BITGET_SECRET_KEY, BITGET_API_PASSWORD.")
         super().__init__(extra_credentials=True)
+        self._balance_cache: tuple[float, tuple[float, float]] | None = None   # (monotonic time, balances)
         log.info("EXCHANGE: %s | symbol %s | mode LIVE", self.ex.id, C.SYMBOL)
 
     def balances(self) -> tuple[float, float]:
+        """Free balances, reused for ``BALANCE_CACHE_SECONDS`` and dropped after every order."""
+        now = time.monotonic()
+        if self._balance_cache and now - self._balance_cache[0] < C.BALANCE_CACHE_SECONDS:
+            return self._balance_cache[1]
         b = self._retry(self.ex.fetch_balance)
-        return b.get(self.quote, {}).get("free", 0) or 0, b.get(self.base, {}).get("free", 0) or 0
+        result = (b.get(self.quote, {}).get("free", 0) or 0, b.get(self.base, {}).get("free", 0) or 0)
+        self._balance_cache = (now, result)
+        return result
 
     def buy(self, usdt: float, price: float) -> Fill | None:
+        self._balance_cache = None
         try:
             placed = order = self.ex.create_market_buy_order(C.SYMBOL, usdt)
             time.sleep(1)
@@ -153,8 +161,10 @@ class LiveExchange(_CcxtMarket):
             return None
 
     def sell(self, qty: float, price: float) -> Fill | None:
+        self._balance_cache = None
         _, free = self.balances()
         qty = min(qty, free)
+        self._balance_cache = None
         try:
             qty = float(self.ex.amount_to_precision(C.SYMBOL, qty))
             if qty <= 0:

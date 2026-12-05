@@ -91,6 +91,11 @@ class StrategyTests(unittest.TestCase):
         s.step()
         self.assertEqual(s.state["position"]["sl"], 95.0)
 
+    def test_has_position_drives_the_faster_poll(self):
+        ex = FakeExchange(usdt=0, price=100.0)
+        self.assertFalse(self.make(FakeExchange()).has_position())
+        self.assertTrue(self.make(ex, self.open_position(ex)).has_position())
+
     def test_position_held_between_levels(self):
         ex = FakeExchange(usdt=0, price=100.0)
         s = self.make(ex, self.open_position(ex))

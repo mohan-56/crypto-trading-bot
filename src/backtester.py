@@ -184,3 +184,41 @@ def run_grid(data: dict[str, PreparedData], lo_frac: float, hi_frac: float,
             "max_dd_pct": max(p["max_dd_pct"] for p in per),
         }))
     return rows
+
+
+@dataclass(frozen=True)
+class WindowResult:
+    """One walk-forward window: parameters tuned on the train slice, scored on the following test slice."""
+
+    train: tuple[float, float]          # (start, end) as fractions of each symbol's history
+    test: tuple[float, float]
+    params: Params
+    train_return_pct: float
+    test_stats: dict[str, float]
+
+
+def walk_forward(data: dict[str, PreparedData], mode: str = "pullback", train_frac: float = 0.5,
+                 test_frac: float = 0.1, grid: Iterable[Params] | None = None, min_trades: int = 10,
+                 lookback: int = 20, cfg: BacktestConfig | None = None) -> list[WindowResult]:
+    """Rolling walk-forward test.
+
+    For each window the best parameter set (by average train return, among sets with at least
+    ``min_trades`` trades, so a lucky one-trade set cannot win) is applied, unchanged, to the next
+    ``test_frac`` of history. The window then moves forward by ``test_frac``. Only the test slices are
+    out-of-sample, and they never overlap, so concatenating them gives an honest equity story.
+    """
+    grid = list(grid) if grid is not None else grid_for(mode)
+    results: list[WindowResult] = []
+    eps = 1e-9
+    start = 0.0
+    while start + train_frac + test_frac <= 1.0 + eps:
+        tr = (start, start + train_frac)
+        te = (tr[1], min(1.0, tr[1] + test_frac))
+        trained = [r for r in run_grid(data, tr[0], tr[1], grid, mode, lookback, cfg)
+                   if r[1]["trades"] >= min_trades]
+        if trained:
+            params, train_stats = max(trained, key=lambda r: r[1]["return_pct"])
+            (_, test_stats), = run_grid(data, te[0], te[1], [params], mode, lookback, cfg)
+            results.append(WindowResult(tr, te, params, train_stats["return_pct"], test_stats))
+        start += test_frac
+    return results
