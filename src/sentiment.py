@@ -1,36 +1,33 @@
-
+# src/sentiment.py
+"""Fear & Greed index (free, no key) used only as a veto against buying euphoria.
+Replaces the NewsAPI+TextBlob score, which was delayed, noisy and silently returned 0 on errors."""
+import logging
+import time
 import requests
-from textblob import TextBlob
-from config.config import NEWS_API_KEY,SYMBOL
+
+log = logging.getLogger(__name__)
+
+
+RETRY_AFTER = 300            # seconds to leave the API alone after a failure
+MAX_STALE = 6 * 3600         # ignore a cached value older than this
+
 
 class SentimentAnalyzer:
     def __init__(self):
-        self.url = f"https://newsapi.org/v2/everything?q={SYMBOL}&apiKey={NEWS_API_KEY}"
-    
-    def get_sentiment(self):
+        self._cache, self._ts, self._retry_at = None, 0, 0
+
+    def fear_greed(self):
+        """0 (extreme fear) .. 100 (extreme greed); None if unavailable (callers must not treat that as neutral)."""
+        now = time.time()
+        if now - self._ts < 3600 and self._cache is not None:
+            return self._cache
+        if now < self._retry_at:                      # recent failure: do not hammer the API
+            return self._cache if now - self._ts < MAX_STALE else None
         try:
-            response = requests.get(self.url)
-            news_data = response.json()
-            articles = news_data.get("articles", [])
-            print(response)
-            sentiment_score = 0
-            count = 0
-            for article in articles[:10]:  # Top 10 articles
-                # text = article["title"] + " " + article["description"]
-                 title = article.get("title", "")
-                 description = article.get("description", "") or ""
-                 text = f"{title} {description}".strip()
-                 print(text)
-                 if text:
-                    analysis = TextBlob(text)
-                    sentiment_score += analysis.sentiment.polarity
-                    count += 1
-            print("sentiment score",sentiment_score," cnt:",count)
-            return sentiment_score / count if count > 0 else 0
+            r = requests.get("https://api.alternative.me/fng/", timeout=10)
+            r.raise_for_status()
+            self._cache, self._ts = float(r.json()["data"][0]["value"]), time.time()
         except Exception as e:
-            print(f"Error fetching news: {e}")
-            return 0
-
-
-
-
+            self._retry_at = time.time() + RETRY_AFTER
+            log.warning("fear&greed unavailable: %s", e)
+        return self._cache if time.time() - self._ts < MAX_STALE else None

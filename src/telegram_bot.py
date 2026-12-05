@@ -1,89 +1,72 @@
-# telegram_bot.py
-import sys
-import os
-import time
+# src/telegram_bot.py
+import os, sys, time, threading
+import logging
 import requests
 sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
-from src.strategy import TradingStrategy
-from src.exchange import Exchange
-from src.sentiment import SentimentAnalyzer
-from src.technical import TechnicalAnalyzer
-from config.config import API_KEY, SECRET_KEY, API_PASSWORD, NEWS_API_KEY, BOT_KEY
+from config import config as C
+from src import journal
 
-# Initialize exchange and strategy
-exchange = Exchange()
-sentiment_analyzer = SentimentAnalyzer()
-technical_analyzer = TechnicalAnalyzer(exchange)
-strategy = TradingStrategy(exchange, sentiment_analyzer, technical_analyzer)
+log = logging.getLogger(__name__)
 
-# Telegram API base URL
-TELEGRAM_API = f"https://api.telegram.org/bot{BOT_KEY}"
+API = f"https://api.telegram.org/bot{C.BOT_KEY}"
 
-def send_message(chat_id, text):
-    """Send a message to a Telegram chat."""
-    payload = {
-        "chat_id": chat_id,
-        "text": text
-    }
+
+def send(chat_id, text):
     try:
-        response = requests.post(f"{TELEGRAM_API}/sendMessage", json=payload)
-        response.raise_for_status()
-        print(f"Sent message to {chat_id}: {text}")
+        requests.post(f"{API}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=15).raise_for_status()
     except requests.RequestException as e:
-        print(f"Error sending message: {e}")
+        log.warning("telegram send error: %s", e)
 
-def handle_update(update):
-    """Process incoming Telegram updates."""
-    if "message" not in update or "text" not in update["message"]:
+
+def notify(text):
+    """Log to console and, if configured, to the owner's chat."""
+    logging.getLogger("bot").info(text)
+    if C.BOT_KEY and C.ALLOWED_CHAT_ID:
+        send(C.ALLOWED_CHAT_ID, text)
+
+
+def _handle(update, strategy):
+    msg = update.get("message") or {}
+    words = (msg.get("text") or "").split()
+    if not words:
         return
-    
-    chat_id = update["message"]["chat"]["id"]
-    command = update["message"]["text"].strip()
-    print(f"Received command from {chat_id}: {command}")  # Debug incoming messages
+    chat_id, cmd = str(msg["chat"]["id"]), words[0]
+    if chat_id != str(C.ALLOWED_CHAT_ID):          # SECURITY: silently ignore everyone but the owner
+        log.warning("ignored message from unauthorized chat %s", chat_id)
+        return
+    if cmd in ("/start", "/help"):
+        send(chat_id, "Commands: /status /balance /pnl /halt /resume")
+    elif cmd in ("/status", "/balance"):
+        send(chat_id, strategy.status())
+    elif cmd == "/pnl":
+        send(chat_id, journal.summary())
+    elif cmd == "/halt":
+        strategy.state["halted"] = True
+        strategy.save()
+        send(chat_id, "Trading halted (an open position keeps its SL/TP).")
+    elif cmd == "/resume":
+        strategy.state["halted"] = False
+        strategy.save()
+        send(chat_id, "Trading resumed.")
 
-    if command == "/start":
-        send_message(chat_id, "Welcome to CryptoTraderBot! Use /trade or /balance.")
-    elif command == "/trade":
-        action, current_price = strategy.decide_trade()
-        result = strategy.execute_trade(action, current_price)
-        send_message(chat_id, f"Trade Decision: {result}\nPrice: {current_price or 'N/A'}")
-    elif command == "/balance":
-        btc_balance = exchange.get_balance()
-        send_message(chat_id, f"Current BTC Balance: {btc_balance:.8f}\nBot Holdings: {strategy.holdings:.8f}")
-    else:
-        send_message(chat_id, "Try /start, /trade, or /balance.")
 
-def main():
-    print("Telegram bot is running...")
+def poll(strategy):
     offset = None
-    
     while True:
         try:
-            url = f"{TELEGRAM_API}/getUpdates"
-            params = {"timeout": 60, "offset": offset}
-            response = requests.get(url, params=params, timeout=65)
-            response.raise_for_status()
-            data = response.json()
-
-            if not data["ok"] or not data["result"]:
-                print("No new updates.")
-                time.sleep(1)
-                continue
-
-            for update in data["result"]:
-                handle_update(update)
-                offset = update["update_id"] + 1
-                print(f"Processed update ID: {offset - 1}")
-
-        except requests.RequestException as e:
-            print(f"Polling error: {e}")
-            time.sleep(5)
-        except KeyboardInterrupt:
-            print("Bot stopped by user.")
-            break
+            r = requests.get(f"{API}/getUpdates", params={"timeout": 30, "offset": offset}, timeout=40)
+            r.raise_for_status()
+            for u in r.json().get("result", []):
+                offset = u["update_id"] + 1
+                _handle(u, strategy)
         except Exception as e:
-            print(f"Unexpected error: {e}")
+            log.warning("telegram poll error: %s", e)
             time.sleep(5)
 
-if __name__ == "__main__":
-    main()
+
+def start(strategy):
+    if C.BOT_KEY and C.ALLOWED_CHAT_ID:
+        threading.Thread(target=poll, args=(strategy,), daemon=True).start()
+        log.info("Telegram control enabled")
+    else:
+        log.info("Telegram control disabled (set BOT_KEY and TELEGRAM_CHAT_ID to enable)")
