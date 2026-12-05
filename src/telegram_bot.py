@@ -1,8 +1,12 @@
-# src/telegram_bot.py
-import os, sys, time, threading
+"""Telegram alerts and owner-only remote control (/status /balance /pnl /halt /resume)."""
+from __future__ import annotations
+
 import logging
+import threading
+import time
+
 import requests
-sys.path.append(os.path.abspath(os.path.join(os.path.dirname(__file__), '..')))
+
 from config import config as C
 from src import journal
 
@@ -11,21 +15,21 @@ log = logging.getLogger(__name__)
 API = f"https://api.telegram.org/bot{C.BOT_KEY}"
 
 
-def send(chat_id, text):
+def send(chat_id: str | int, text: str) -> None:
     try:
         requests.post(f"{API}/sendMessage", json={"chat_id": chat_id, "text": text}, timeout=15).raise_for_status()
     except requests.RequestException as e:
         log.warning("telegram send error: %s", e)
 
 
-def notify(text):
+def notify(text: str) -> None:
     """Log to console and, if configured, to the owner's chat."""
     logging.getLogger("bot").info(text)
     if C.BOT_KEY and C.ALLOWED_CHAT_ID:
         send(C.ALLOWED_CHAT_ID, text)
 
 
-def _handle(update, strategy):
+def _handle(update: dict, strategy) -> None:
     msg = update.get("message") or {}
     words = (msg.get("text") or "").split()
     if not words:
@@ -50,7 +54,7 @@ def _handle(update, strategy):
         send(chat_id, "Trading resumed.")
 
 
-def poll(strategy):
+def poll(strategy) -> None:
     offset = None
     while True:
         try:
@@ -64,7 +68,7 @@ def poll(strategy):
             time.sleep(5)
 
 
-def start(strategy):
+def start(strategy) -> None:
     if C.BOT_KEY and C.ALLOWED_CHAT_ID:
         threading.Thread(target=poll, args=(strategy,), daemon=True).start()
         log.info("Telegram control enabled")

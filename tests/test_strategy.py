@@ -6,6 +6,8 @@ from unittest import mock
 
 from config import config as C
 from src import strategy as strategy_mod
+from src.exchange import Fill
+from src.risk import utc_week
 from src.strategy import TradingStrategy
 
 
@@ -32,14 +34,14 @@ class FakeExchange:
         self.usdt -= usdt
         self.base_qty += qty
         self.buys.append(usdt)
-        return qty, price
+        return Fill(qty, price)
 
     def sell(self, qty, price):
         qty = min(qty, self.base_qty)
         self.base_qty -= qty
         self.usdt += qty * price
         self.sells.append(qty)
-        return qty, price
+        return Fill(qty, price)
 
 
 class StrategyTests(unittest.TestCase):
@@ -111,7 +113,7 @@ class StrategyTests(unittest.TestCase):
     def test_weekly_loss_limit_blocks_entries(self):
         ex = FakeExchange(usdt=70.0)
         s = self.make(ex)
-        s._week_check(100.0)                          # week starts at 100 equity
+        s.state["week"], s.state["week_start_equity"] = utc_week(), 100.0     # week started at 100 equity
         s.state["day"] = time.strftime("%Y-%m-%d", time.gmtime())
         s.state["day_start_equity"] = 70.0            # today's own limit is fine
         self.assertEqual(s.step(), "weekly loss limit")
@@ -122,7 +124,7 @@ class StrategyTests(unittest.TestCase):
         s = self.make(ex)
         with mock.patch.object(C, "MAX_CONSEC_LOSSES", 3):
             for _ in range(3):
-                s._record_outcome(-1.0)
+                s.risk.record_outcome(-1.0)
         self.assertGreater(s.state["pause_until"], time.time())
         self.assertEqual(s.state["loss_streak"], 0)
         s.state["day"] = time.strftime("%Y-%m-%d", time.gmtime())
@@ -132,10 +134,10 @@ class StrategyTests(unittest.TestCase):
     def test_win_resets_loss_streak(self):
         s = self.make(FakeExchange())
         with mock.patch.object(C, "MAX_CONSEC_LOSSES", 3):
-            s._record_outcome(-1.0)
-            s._record_outcome(-1.0)
-            s._record_outcome(2.0)
-            s._record_outcome(-1.0)
+            s.risk.record_outcome(-1.0)
+            s.risk.record_outcome(-1.0)
+            s.risk.record_outcome(2.0)
+            s.risk.record_outcome(-1.0)
         self.assertEqual(s.state["pause_until"], 0)
         self.assertEqual(s.state["loss_streak"], 1)
 

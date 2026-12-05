@@ -15,7 +15,8 @@ This is an experiment, not financial advice. Most retail trading loses money, an
 - **`backtest.py`** runs the exact signal code on Bitget history.
 
 ## Latest updates
-- **Tests:** `python -m unittest discover -s tests -t .` (43 tests: signals, risk controls, strategy flow, journal, hardening).
+- **Tests:** `python -m unittest discover -s tests -t .` (98 tests: signals, risk, strategy flow, exchange, journal, state, backtester equivalence).
+- **Fast backtester:** list-based engine with cached signals, about 4000x faster than the first version and verified to give identical trades. A full 3-mode train/test run takes seconds.
 - **Backtester:** exits are checked on the entry candle, and it reports drawdown and win rate. Parameters are tuned on the first 70% of history and judged on the unseen last 30%.
 - **Efficiency:** candles are downloaded once per hour, not every 30 s.
 - **Journal and logs:** closed trades go to `trades.csv` (net of fees), logs go to a rotating `bot.log`, and Telegram has `/pnl`.
@@ -30,6 +31,24 @@ This is an experiment, not financial advice. Most retail trading loses money, an
 ## Honest status
 Backtest on ~283 days of 1h data (BTC, ETH, SOL, XRP, BNB, DOGE; 0.1% fees + slippage) **lost money for every parameter set tested**. The trend filter reduces losses mostly by trading rarely. Do not use real money until a backtest and weeks of paper trading show a profit.
 
+## Project layout
+```
+config/config.py     all tunables, read from environment variables
+src/main.py          entry point and main loop        (python -m src)
+src/strategy.py      one trading cycle: manage position or look for an entry
+src/signals.py       pure indicator and signal functions (shared with the backtester)
+src/exchange.py      Exchange interface, PaperExchange, LiveExchange
+src/risk.py          RiskGuard: loss limits, loss-streak pause, kill switch
+src/position.py      Position dataclass (stop, target, trailing high)
+src/state.py         atomic JSON state, written only when it changed
+src/journal.py       trades.csv and the /pnl summary
+src/safety.py        refuses live mode without I_ACCEPT_RISK=true
+src/backtester.py    fast simulation engine, parameter grid, stats
+backtest.py          backtest CLI (data download, train/test report)
+tests/               unit tests (python -m unittest discover -s tests -t .)
+```
+Development: `pip install -r requirements-dev.txt`, then `ruff check .` and the test command above (CI runs both).
+
 ## Setup
 ```bash
 pip install -r requirements.txt
@@ -41,7 +60,7 @@ Tunables (all optional): `SYMBOL`, `RSI_BUY`, `SL_ATR`, `RR`, `EQUITY_FLOOR`, `D
 ## Run
 ```bash
 python backtest.py            # evaluate the strategy
-python src/main.py            # paper trading (default)
-I_ACCEPT_RISK=true DRY_RUN=false python src/main.py   # LIVE - only after TRADING_CHECKLIST.md is satisfied
+python -m src                 # paper trading (default)
+I_ACCEPT_RISK=true DRY_RUN=false python -m src   # LIVE - only after TRADING_CHECKLIST.md is satisfied
 ```
 Telegram commands (owner only): `/status`, `/balance`, `/pnl`, `/halt`, `/resume`.

@@ -1,5 +1,6 @@
-# src/journal.py
 """Append-only CSV record of closed trades, plus a text summary for /pnl."""
+from __future__ import annotations
+
 import csv
 import os
 import time
@@ -9,7 +10,8 @@ from config import config as C
 FIELDS = ["closed_at", "symbol", "mode", "qty", "entry", "exit", "reason", "fees", "pnl"]
 
 
-def record_trade(symbol, qty, entry, exit_px, reason, path=None):
+def record_trade(symbol: str, qty: float, entry: float, exit_px: float, reason: str,
+                 path: str | None = None) -> dict[str, str]:
     """Log one closed trade. `pnl` is net of estimated fees. Returns the row."""
     path = path or C.TRADES_FILE
     fees = (entry + exit_px) * qty * C.FEE
@@ -28,7 +30,7 @@ def record_trade(symbol, qty, entry, exit_px, reason, path=None):
     return row
 
 
-def summary(path=None):
+def summary(path: str | None = None) -> str:
     path = path or C.TRADES_FILE
     if not os.path.exists(path):
         return "No closed trades yet."

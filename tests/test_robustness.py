@@ -3,7 +3,7 @@ from unittest import mock
 
 from config import config as C
 from src import sentiment, telegram_bot
-from src.exchange import Exchange
+from src.exchange import Fill, LiveExchange, PaperExchange, create_exchange
 from src.sentiment import SentimentAnalyzer
 
 
@@ -52,8 +52,8 @@ class TelegramTests(unittest.TestCase):
 
 class LiveBuyTests(unittest.TestCase):
     def make(self, ccxt_ex):
-        ex = object.__new__(Exchange)
-        ex.dry, ex.ex, ex.base, ex.quote, ex.state = False, ccxt_ex, "BTC", "USDT", {}
+        ex = object.__new__(LiveExchange)           # skip __init__: no network in tests
+        ex.ex, ex.base, ex.quote = ccxt_ex, "BTC", "USDT"
         return ex
 
     def test_partial_fill_cancels_remainder_and_nets_fee(self):
@@ -80,6 +80,59 @@ class LiveBuyTests(unittest.TestCase):
         c.fetch_order.return_value = {"status": "canceled", "filled": 0}
         with mock.patch("src.exchange.time.sleep"):
             self.assertIsNone(self.make(c).buy(100.0, 100.0))
+
+
+class PaperExchangeTests(unittest.TestCase):
+    def make(self, usdt=100.0, base=0.0):
+        ex = object.__new__(PaperExchange)
+        ex.wallet = {"usdt": usdt, "base": base}
+        return ex
+
+    def test_buy_moves_money_into_the_coin_with_fees_and_slippage(self):
+        ex = self.make()
+        fill = ex.buy(50.0, 100.0)
+        self.assertIsInstance(fill, Fill)
+        self.assertGreater(fill.price, 100.0)                       # paid slightly more than the quote
+        self.assertAlmostEqual(ex.wallet["usdt"], 50.0)
+        self.assertAlmostEqual(ex.wallet["base"], fill.qty)
+        self.assertAlmostEqual(fill.qty, 50.0 / fill.price * (1 - C.FEE))
+
+    def test_round_trip_loses_only_costs(self):
+        ex = self.make()
+        buy = ex.buy(100.0, 100.0)
+        ex.sell(buy.qty, 100.0)
+        self.assertLess(ex.wallet["usdt"], 100.0)
+        self.assertGreater(ex.wallet["usdt"], 99.0)
+
+    def test_cannot_sell_more_than_held(self):
+        ex = self.make(usdt=0.0, base=1.0)
+        self.assertEqual(ex.sell(5.0, 100.0).qty, 1.0)
+        self.assertIsNone(ex.sell(1.0, 100.0))                      # nothing left
+
+    def test_balances(self):
+        self.assertEqual(self.make(12.0, 3.0).balances(), (12.0, 3.0))
+
+
+class FactoryTests(unittest.TestCase):
+    def test_live_requires_credentials(self):
+        with (mock.patch.object(C, "API_KEY", None), self.assertRaises(RuntimeError)):
+            LiveExchange()
+
+    def test_factory_picks_paper_when_dry_run(self):
+        with (mock.patch.object(C, "DRY_RUN", True),
+              mock.patch("src.exchange.PaperExchange") as paper,
+              mock.patch("src.exchange.LiveExchange") as live):
+            create_exchange({})
+        paper.assert_called_once()
+        live.assert_not_called()
+
+    def test_factory_picks_live_when_not_dry_run(self):
+        with (mock.patch.object(C, "DRY_RUN", False),
+              mock.patch("src.exchange.PaperExchange") as paper,
+              mock.patch("src.exchange.LiveExchange") as live):
+            create_exchange({})
+        live.assert_called_once()
+        paper.assert_not_called()
 
 
 if __name__ == "__main__":

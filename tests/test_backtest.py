@@ -2,8 +2,7 @@ import unittest
 
 import pandas as pd
 
-import backtest
-from backtest import simulate, stats
+from src.backtester import simulate, stats
 
 
 def frame(candles):
